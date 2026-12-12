@@ -7,6 +7,10 @@ a conversation into Hindsight while it happens. Hindsight keeps it as a log of t
 search, saves it into memory, and, with `thoughts` on, follows it and speaks up when memory holds
 something the agent should hear right now.
 
+> **📝 Note**
+>
+Sessions are off by default. Start the server with `HINDSIGHT_API_ENABLE_SESSIONS=true` to turn them on;
+without it the sessions endpoints answer 404.
 Three flags, set per session with a bank-level default, decide what a session does:
 
 | Flag | What it does | Default |

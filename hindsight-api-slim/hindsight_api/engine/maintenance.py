@@ -376,10 +376,13 @@ class MaintenanceLoop:
         if name in _SESSION_TABLES:
             schema = table.rsplit(".", 1)[0] + "." if "." in table else ""
             # Keyed by (bank_id, session_id, seq), not an id. A turn not saved into the session's
-            # document yet is never removed, however old: it would be lost from memory.
+            # document yet is never removed, however old: it would be lost from memory. A session
+            # with `document` off never saves, so its turns expire like any other row (they were
+            # kept forever before: saved_seq never moves there).
             unsaved = (
-                f" AND x.seq <= (SELECT s.saved_seq FROM {schema}sessions s"
-                " WHERE s.bank_id = x.bank_id AND s.session_id = x.session_id)"
+                f" AND EXISTS (SELECT 1 FROM {schema}sessions s"
+                " WHERE s.bank_id = x.bank_id AND s.session_id = x.session_id"
+                " AND (x.seq <= s.saved_seq OR s.settings->>'document' = 'false'))"
                 if name == "session_turns"
                 else ""
             )

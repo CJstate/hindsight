@@ -9,6 +9,10 @@ and sends **thoughts** back when memory holds something that helps the agent's n
 It turns retain and reflect into a three-way conversation: the user, your agent, and Hindsight
 following along.
 
+> **📝 Note**
+>
+Sessions are off by default: start the server with `HINDSIGHT_API_ENABLE_SESSIONS=true`. Without it every
+endpoint on this page answers 404.
 **Figure: Session Lifecycle.** An animated diagram on the docs site; its narration, step by step:
 
 - **Append & notes**

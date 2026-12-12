@@ -463,7 +463,7 @@ export function workflowTotals(c: PipelineCounts): Array<{
 }
 
 /** A tool call's arguments as an object when they are JSON, else the text as sent. */
-export function toolArgs(raw: string | object): Record<string, unknown> | string {
+function toolArgs(raw: string | object): Record<string, unknown> | string {
   if (typeof raw !== "string") return raw as Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(raw);

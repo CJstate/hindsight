@@ -1786,6 +1786,21 @@ async def test_retention_removes_old_moments_and_saved_turns_never_an_unsaved_on
     )
 
 
+async def test_retention_removes_old_turns_of_a_session_that_does_not_save(memory, request_context):
+    """With `document` off nothing is ever saved, so no turn is held back for memory: they expire."""
+    from hindsight_api.engine.maintenance import MaintenanceLoop
+
+    bank, s = _bank(), memory.sessions
+    await s.append(
+        bank, "s1", _req({"id": "1", "role": "user", "text": "hi"}, document=False), request_context=request_context
+    )
+    backend = await memory._get_backend()
+    async with backend.acquire() as conn:
+        await conn.execute("UPDATE session_turns SET created_at = now() - interval '30 days' WHERE bank_id = $1", bank)
+    await MaintenanceLoop(memory)._purge_expired("session_turns", "created_at", 7)
+    assert await _turn_seqs(memory, bank, "s1") == []
+
+
 async def _turn_seqs(memory, bank: str, session: str) -> list[tuple[int, str]]:
     backend = await memory._get_backend()
     async with backend.acquire() as conn:
@@ -1858,3 +1873,9 @@ async def test_a_sentence_the_agent_already_sees_is_not_the_quote(memory, reques
     seen = 'MY REQUEST: fix dedupe. FILE crmsync/dedupe.py:\n    key = (rec["email"], rec["updated"])'
     src = await memory.sessions._source_of(_bank(), ["code", "rule"], note, request_context, seen=seen)
     assert src is not None and src.source.document_id == "chat:1" and src.source.quote.startswith("Duplicates")
+
+
+async def test_a_session_cannot_be_named_search_since_that_path_is_the_search_route(memory, api_client):
+    url = f"/v1/default/banks/{_bank()}/sessions/search/events"
+    r = await api_client.post(url, json={"messages": [{"id": "a", "role": "user", "content": "hi"}]})
+    assert r.status_code == 400 and "reserved" in r.json()["detail"]

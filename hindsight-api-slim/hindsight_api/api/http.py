@@ -8013,6 +8013,9 @@ def _register_routes(app: FastAPI):
         request: SessionAppendRequest = Body(...),
         request_context: RequestContext = Depends(get_request_context),
     ):
+        # GET .../sessions/search is the search route, so a session by that name could never be read.
+        if session_id == "search":
+            raise HTTPException(status_code=400, detail="'search' is reserved; pick another session id")
         try:
             return await app.state.memory.sessions.append(bank_id, session_id, request, request_context=request_context)
         except OperationValidationError as e:
