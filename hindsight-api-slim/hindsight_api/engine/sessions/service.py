@@ -43,6 +43,7 @@ import logging
 import re
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -532,6 +533,21 @@ class SavePlan(BaseModel):
     operation_id: str
 
 
+@dataclass
+class _Appended:
+    """What an append's transaction leaves for the work after its commit."""
+
+    fresh: list[SessionMessage]
+    turns: list[SessionTurn]
+    settings: SessionSettings
+    state: W.WatchState
+    last_seq: int
+    saved_seq: int
+    turns_since_save: int
+    out: list[SessionThought]
+    checking: bool
+
+
 class SessionNotFoundError(LookupError):
     pass
 
@@ -591,162 +607,175 @@ class SessionService:
     ) -> SessionAppendResponse:
         engine = self._engine
         await self._authorize(bank_id, request_context, write=BankWriteOperation.APPEND_SESSION_EVENTS)
-        backend = await engine._get_backend()
         opts = request.session
         if not request.messages and not request.turn_end and opts is None and request.state is None:
             return await self._poll(bank_id, session_id, request.ack)
         defaults = await self._defaults(bank_id, request_context)
-        async with acquire_with_retry(backend) as conn:
-            async with conn.transaction():
-                created_bank = await engine._ensure_bank_exists(bank_id, request_context, conn=conn)
-                # Create on first sight, then lock: concurrent first appends both insert-or-skip,
-                # and the row lock serializes everything after (the turns' seq, the watcher state).
-                await conn.execute(
-                    f"""
-                    INSERT INTO {fq_table("sessions")}
-                        (bank_id, session_id, document_id, settings, metadata)
-                    VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)
-                    ON CONFLICT DO NOTHING
-                    """,
-                    bank_id,
-                    session_id,
-                    (opts.document_id if opts and opts.document_id else default_document_id(session_id)),
-                    _settings_of(opts, None, defaults).model_dump_json(),
-                    json.dumps(opts.metadata if opts and opts.metadata else {}),
-                )
-                row = await conn.fetchrow(
-                    f"""
-                    SELECT settings, metadata, watch_state, request_file, seen_ids, verdicts, acked_thought, checking_since,
-                           last_turn_end, turns_since_save, last_seq, saved_seq
-                    FROM {fq_table("sessions")}
-                    WHERE bank_id = $1 AND session_id = $2
-                    FOR UPDATE
-                    """,
-                    bank_id,
-                    session_id,
-                )
-                settings = _settings_of(opts, conn.parse_json(row["settings"]))
-                metadata = {
-                    **(conn.parse_json(row["metadata"]) or {}),
-                    **(opts.metadata if opts and opts.metadata else {}),
-                }
-                state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
-                state.request_file = row["request_file"] or ""
-                request_file = state.request_file
-                last_seq = int(row["last_seq"])
-                seen_ids: list[str] = conn.parse_json(row["seen_ids"]) or []
-                at = _now()
 
-                # A retried append resends messages already taken: find them by id.
-                seen = set(seen_ids)
-                fresh: list[SessionMessage] = []
-                for m in request.messages:
-                    if m.id not in seen:
-                        seen.add(m.id)
-                        fresh.append(m)
-                feedback: dict[int, ThoughtFeedback] = {}
-                passed: list[W.Passed] = []
-                turns: list[SessionTurn] = []
-                for m in fresh:
-                    if (turn := _turn_of(m, last_seq + 1, at)) is not None:
-                        last_seq += 1
-                        turns.append(turn)
-                    for event in _events_of(m):
-                        kind = event.kind
-                        payload = sanitize_value(event.payload)
-                        if settings.thoughts and (step := W.step_of(kind, payload["role"], payload)) is not None:
-                            passed += W.read_step(state, step, seq=last_seq, at=at.isoformat())
-                        if kind == "message" and payload["role"] == "assistant":
-                            for n, fb in thought_feedback(payload["text"]).items():
-                                if n not in feedback or fb.verdict == "used":
-                                    feedback[n] = fb
-                await self.turns.append(conn, bank_id, session_id, turns, index_tool_output=settings.index_tool_output)
-                if settings.thoughts and request.state is not None and request.state.files is not None:
-                    W.read_files(state, request.state.files)
-                # A turn end is named after the last message it ends, so one sent again with nothing new
-                # in between (a retry, two hooks at the end of one turn) counts once.
-                turns_since_save = int(row["turns_since_save"])
-                last_turn_end = row["last_turn_end"]
-                if request.turn_end:
-                    ended = request.messages[-1].id if request.messages else (seen_ids[-1] if seen_ids else "")
-                    if ended != last_turn_end:
-                        last_turn_end = ended
-                        turns_since_save += 1
-                        if settings.thoughts:
-                            passed += W.read_step(state, W.Step(kind="end"), seq=last_seq, at=at.isoformat())
-                judged = await _thoughts_numbered(conn, bank_id, list(feedback), session_id)
-                verdicts: dict[str, int] = conn.parse_json(row["verdicts"]) or {}
-                self._apply_feedback(state, verdicts, judged, feedback)
-                await _save_thoughts(conn, bank_id, session_id, judged)
-                await self._inherit(conn, bank_id, session_id, settings, state)
-                acked = max(int(row["acked_thought"]), request.ack or 0)
-                # After the highest ack ever sent, not the one in this request: a client whose state
-                # was wiped (a reboot clears the temp dir it lives in) sends 0 and was handed every
-                # note of the session again (live, 2026-11-18). A lost response loses nothing: its
-                # ack never reached the server, so the note is still after `acked`.
-                waiting = await _thoughts(conn, bank_id, session_id, after=acked)
-                out = _thoughts_after(waiting, acked)
-                handed = [n for n in waiting if n.handed_at is None]
-                for n in handed:
-                    n.handed_at = at
-                await _save_thoughts(conn, bank_id, session_id, handed)
-                await conn.execute(
-                    f"""
-                    UPDATE {fq_table("sessions")}
-                    SET watch_state = $3::jsonb, settings = $4::jsonb, metadata = $5::jsonb,
-                        last_seq = $6, seen_ids = $7::jsonb,
-                        request_file = CASE WHEN $8 = 1 THEN $15 ELSE request_file END,
-                        message_count = message_count + $9, acked_thought = $10,
-                        verdicts = $11::jsonb, turns_since_save = $12, last_turn_end = $13,
-                        last_event_at = CASE WHEN $9 > 0 THEN now() ELSE last_event_at END,
-                        pending_since = CASE WHEN $14 = 1 THEN COALESCE(pending_since, now()) ELSE NULL END,
-                        updated_at = now()
-                    WHERE bank_id = $1 AND session_id = $2
-                    """,
+        async def _write(conn: Any) -> _Appended:
+            # Create on first sight, then lock: concurrent first appends both insert-or-skip,
+            # and the row lock serializes everything after (the turns' seq, the watcher state).
+            await conn.execute(
+                f"""
+                INSERT INTO {fq_table("sessions")}
+                    (bank_id, session_id, document_id, settings, metadata)
+                VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)
+                ON CONFLICT DO NOTHING
+                """,
+                bank_id,
+                session_id,
+                (opts.document_id if opts and opts.document_id else default_document_id(session_id)),
+                _settings_of(opts, None, defaults).model_dump_json(),
+                json.dumps(opts.metadata if opts and opts.metadata else {}),
+            )
+            row = await conn.fetchrow(
+                f"""
+                SELECT settings, metadata, watch_state, request_file, seen_ids, verdicts, acked_thought, checking_since,
+                       last_turn_end, turns_since_save, last_seq, saved_seq
+                FROM {fq_table("sessions")}
+                WHERE bank_id = $1 AND session_id = $2
+                FOR UPDATE
+                """,
+                bank_id,
+                session_id,
+            )
+            settings = _settings_of(opts, conn.parse_json(row["settings"]))
+            metadata = {
+                **(conn.parse_json(row["metadata"]) or {}),
+                **(opts.metadata if opts and opts.metadata else {}),
+            }
+            state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
+            state.request_file = row["request_file"] or ""
+            request_file = state.request_file
+            last_seq = int(row["last_seq"])
+            seen_ids: list[str] = conn.parse_json(row["seen_ids"]) or []
+            at = _now()
+
+            # A retried append resends messages already taken: find them by id.
+            seen = set(seen_ids)
+            fresh: list[SessionMessage] = []
+            for m in request.messages:
+                if m.id not in seen:
+                    seen.add(m.id)
+                    fresh.append(m)
+            feedback: dict[int, ThoughtFeedback] = {}
+            passed: list[W.Passed] = []
+            turns: list[SessionTurn] = []
+            for m in fresh:
+                if (turn := _turn_of(m, last_seq + 1, at)) is not None:
+                    last_seq += 1
+                    turns.append(turn)
+                for event in _events_of(m):
+                    kind = event.kind
+                    payload = sanitize_value(event.payload)
+                    if settings.thoughts and (step := W.step_of(kind, payload["role"], payload)) is not None:
+                        passed += W.read_step(state, step, seq=last_seq, at=at.isoformat())
+                    if kind == "message" and payload["role"] == "assistant":
+                        for n, fb in thought_feedback(payload["text"]).items():
+                            if n not in feedback or fb.verdict == "used":
+                                feedback[n] = fb
+            await self.turns.append(conn, bank_id, session_id, turns, index_tool_output=settings.index_tool_output)
+            if settings.thoughts and request.state is not None and request.state.files is not None:
+                W.read_files(state, request.state.files)
+            # A turn end is named after the last message it ends, so one sent again with nothing new
+            # in between (a retry, two hooks at the end of one turn) counts once.
+            turns_since_save = int(row["turns_since_save"])
+            last_turn_end = row["last_turn_end"]
+            if request.turn_end:
+                ended = request.messages[-1].id if request.messages else (seen_ids[-1] if seen_ids else "")
+                if ended != last_turn_end:
+                    last_turn_end = ended
+                    turns_since_save += 1
+                    if settings.thoughts:
+                        passed += W.read_step(state, W.Step(kind="end"), seq=last_seq, at=at.isoformat())
+            judged = await _thoughts_numbered(conn, bank_id, list(feedback), session_id)
+            verdicts: dict[str, int] = conn.parse_json(row["verdicts"]) or {}
+            self._apply_feedback(state, verdicts, judged, feedback)
+            await _save_thoughts(conn, bank_id, session_id, judged)
+            await self._inherit(conn, bank_id, session_id, settings, state)
+            acked = max(int(row["acked_thought"]), request.ack or 0)
+            # After the highest ack ever sent, not the one in this request: a client whose state
+            # was wiped (a reboot clears the temp dir it lives in) sends 0 and was handed every
+            # note of the session again (live, 2026-11-18). A lost response loses nothing: its
+            # ack never reached the server, so the note is still after `acked`.
+            waiting = await _thoughts(conn, bank_id, session_id, after=acked)
+            out = _thoughts_after(waiting, acked)
+            handed = [n for n in waiting if n.handed_at is None]
+            for n in handed:
+                n.handed_at = at
+            await _save_thoughts(conn, bank_id, session_id, handed)
+            await conn.execute(
+                f"""
+                UPDATE {fq_table("sessions")}
+                SET watch_state = $3::jsonb, settings = $4::jsonb, metadata = $5::jsonb,
+                    last_seq = $6, seen_ids = $7::jsonb,
+                    request_file = CASE WHEN $8 = 1 THEN $15 ELSE request_file END,
+                    message_count = message_count + $9, acked_thought = $10,
+                    verdicts = $11::jsonb, turns_since_save = $12, last_turn_end = $13,
+                    last_event_at = CASE WHEN $9 > 0 THEN now() ELSE last_event_at END,
+                    pending_since = CASE WHEN $14 = 1 THEN COALESCE(pending_since, now()) ELSE NULL END,
+                    updated_at = now()
+                WHERE bank_id = $1 AND session_id = $2
+                """,
+                bank_id,
+                session_id,
+                state.model_dump_json(),
+                settings.model_dump_json(),
+                json.dumps(metadata),
+                last_seq,
+                json.dumps((seen_ids + [m.id for m in fresh])[-SEEN_IDS_KEPT:]),
+                # Written only when it changed: an unchanged large value keeps its stored copy.
+                1 if state.request_file != request_file else 0,
+                len(fresh),
+                acked,
+                json.dumps(verdicts),
+                turns_since_save,
+                last_turn_end,
+                # An int compared to 1, not a bare bool bind: Oracle's CASE WHEN takes a condition.
+                1 if state.pending is not None else 0,
+                state.request_file or None,
+            )
+            if passed:
+                await self._record(
+                    conn,
                     bank_id,
                     session_id,
-                    state.model_dump_json(),
-                    settings.model_dump_json(),
-                    json.dumps(metadata),
-                    last_seq,
-                    json.dumps((seen_ids + [m.id for m in fresh])[-SEEN_IDS_KEPT:]),
-                    # Written only when it changed: an unchanged large value keeps its stored copy.
-                    1 if state.request_file != request_file else 0,
-                    len(fresh),
-                    acked,
-                    json.dumps(verdicts),
-                    turns_since_save,
-                    last_turn_end,
-                    # An int compared to 1, not a bare bool bind: Oracle's CASE WHEN takes a condition.
-                    1 if state.pending is not None else 0,
-                    state.request_file or None,
+                    [
+                        MomentRecord(
+                            at=at,
+                            seen_at=datetime.fromisoformat(p.at) if p.at else at,
+                            trigger=p.trigger,
+                            moment=W.moment_label(p.trigger, p.text),
+                            steps=W.moment_steps(p.trigger, p.text),
+                            turn_seq=p.seq or None,
+                            from_seq=p.from_seq or None,
+                            outcome=f"not checked: {p.reason}",
+                        )
+                        for p in passed
+                    ],
                 )
-                if passed:
-                    await self._record(
-                        conn,
-                        bank_id,
-                        session_id,
-                        [
-                            MomentRecord(
-                                at=at,
-                                seen_at=datetime.fromisoformat(p.at) if p.at else at,
-                                trigger=p.trigger,
-                                moment=W.moment_label(p.trigger, p.text),
-                                steps=W.moment_steps(p.trigger, p.text),
-                                turn_seq=p.seq or None,
-                                from_seq=p.from_seq or None,
-                                outcome=f"not checked: {p.reason}",
-                            )
-                            for p in passed
-                        ],
-                    )
-                checking = settings.thoughts and _checking(state.pending is not None, row["checking_since"])
-        if created_bank:
-            await engine._apply_default_bank_template(bank_id, request_context)
+            checking = settings.thoughts and _checking(state.pending is not None, row["checking_since"])
+            return _Appended(
+                fresh=fresh,
+                turns=turns,
+                settings=settings,
+                state=state,
+                last_seq=last_seq,
+                saved_seq=int(row["saved_seq"]),
+                turns_since_save=turns_since_save,
+                out=out,
+                checking=checking,
+            )
+
+        # Through _write_in_bank: a session's first append may create the bank, and that transaction
+        # is retried whole when the new bank's index DDL loses a deadlock (#5830).
+        done = await engine._write_in_bank(bank_id, request_context, _write)
+        fresh, turns, settings, state = done.fresh, done.turns, done.settings, done.state
+        last_seq, turns_since_save, out, checking = done.last_seq, done.turns_since_save, done.out, done.checking
         # Only when this append brought something: a new moment to check, or turns to save. Either one
         # that cannot wait (a moment, a save due by turns) wakes a sync parked until the idle save.
         moment = bool(fresh) and settings.thoughts and state.pending is not None
-        unsaved = last_seq - int(row["saved_seq"])
+        unsaved = last_seq - done.saved_seq
         due = _save_due(turns_since_save, unsaved)
         if moment or (settings.document and unsaved and (turns or due)):
             await self._queue_sync(bank_id, session_id, request_context, now=moment or (settings.document and due))

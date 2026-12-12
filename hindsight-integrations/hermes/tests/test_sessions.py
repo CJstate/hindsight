@@ -74,7 +74,8 @@ def test_a_turn_streams_as_openai_messages_and_is_not_retained_twice(provider, s
 
     start, turn = server.bodies
     assert start["path"] == "/v1/default/banks/team/sessions/session-1/events"
-    assert start["session"]["metadata"]["harness"] == "hermes" and start["session"]["live"] is True
+    assert start["session"]["metadata"]["harness"] == "hermes" and start["session"]["thoughts"] is True
+    assert start["session"]["document"] is True  # auto_retain on: the session saves the turns
     assert start["messages"] == [{"id": "t1:0", "role": "user", "content": "Fix the rounding"}]
     # The turn from its user message on; the user message keeps the id the turn start sent.
     assert [m["id"] for m in turn["messages"]] == ["t1:0", "t1:1", "t1:2", "t1:3"]
@@ -149,3 +150,11 @@ def test_tool_calls_stream_mid_turn_and_notes_ride_on_the_result_without_waiting
     # The calls sent live are not sent again; the text around them is.
     assert [m["id"] for m in turn["messages"]] == ["t1:0", "t1:1", "t1:5"]
     assert "tool_calls" not in turn["messages"][1] and turn["ack"] == 3
+
+
+def test_with_auto_retain_off_the_session_only_checks(provider, server):
+    instance, _ = provider({"live_session": True, "auto_retain": False, "api_url": server.url, "bank_id": "team"})
+    instance.on_turn_start(1, "Fix the rounding")
+    instance.shutdown()
+    start = server.bodies[0]
+    assert start["session"]["document"] is False and start["session"]["thoughts"] is True

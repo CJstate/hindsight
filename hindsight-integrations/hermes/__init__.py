@@ -2636,8 +2636,8 @@ class HindsightMemoryProvider(MemoryProvider):
         if self._session_link is None:
             options = SessionOptions(
                 document_id=self._document_id,
-                live=True,
-                retain="turns" if self._auto_retain else "off",
+                thoughts=True,
+                document=self._auto_retain,
                 metadata={"harness": "hermes", "session_id": self._session_id},
                 context=self._retain_context,
                 strategy=self._retain_strategy or None,

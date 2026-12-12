@@ -1597,26 +1597,29 @@ export function BankConfigView() {
           ))}
         </ConfigSection>
 
-        {/* Sessions Section — defaults for the sessions clients stream into the bank */}
-        <ConfigSection
-          title={t("sessionsTitle")}
-          description={t("sessionsDescription")}
-          error={sessionError}
-          dirty={sessionDirty}
-          saving={sessionSaving}
-          onSave={saveSessions}
-        >
-          {SESSION_CONFIG_FIELDS.map(([field, key]) => (
-            <BoolOverrideRow
-              key={field}
-              label={t(`${key}Label`)}
-              description={t(`${key}Description`)}
-              value={sessionEdits[field]}
-              onChange={(v) => setSessionEdits({ ...sessionEdits, [field]: v })}
-              inherited={field in baseOverrides ? null : !!baseConfig[field]}
-            />
-          ))}
-        </ConfigSection>
+        {/* Sessions Section — defaults for the sessions clients stream into the bank.
+            Only when the feature is on, like the knowledge section above. */}
+        {features?.sessions && (
+          <ConfigSection
+            title={t("sessionsTitle")}
+            description={t("sessionsDescription")}
+            error={sessionError}
+            dirty={sessionDirty}
+            saving={sessionSaving}
+            onSave={saveSessions}
+          >
+            {SESSION_CONFIG_FIELDS.map(([field, key]) => (
+              <BoolOverrideRow
+                key={field}
+                label={t(`${key}Label`)}
+                description={t(`${key}Description`)}
+                value={sessionEdits[field]}
+                onChange={(v) => setSessionEdits({ ...sessionEdits, [field]: v })}
+                inherited={field in baseOverrides ? null : !!baseConfig[field]}
+              />
+            ))}
+          </ConfigSection>
+        )}
 
         {/* Models Section */}
         <ConfigSection
@@ -2127,7 +2130,11 @@ function ToolSelector({
   onChange: (tools: string[]) => void;
 }) {
   const t = useTranslations("bankConfig");
-  const mcpToolGroups = getMcpToolGroups(t);
+  const { features } = useFeatures();
+  // The sessions tools exist only when the server has sessions on (the API hides them otherwise).
+  const mcpToolGroups = getMcpToolGroups(t).filter(
+    (g) => g.key !== "sessions" || features?.sessions
+  );
   const selectedSet = new Set(selected);
 
   const toggleTool = (tool: string) => {

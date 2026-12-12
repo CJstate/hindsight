@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import quote
 
 from pydantic import BaseModel
@@ -49,8 +49,11 @@ class SessionOptions(BaseModel):
     """How the session is set up (the API's ``session`` field), sent until the first append succeeds."""
 
     document_id: str
-    live: bool = True
-    retain: Literal["turns", "idle", "off"] = "turns"
+    # The server's names: ``thoughts`` turns the watcher on, ``document`` saves the turns into memory.
+    # This sent ``live`` / ``retain`` before, which the server never knew: no Hermes session got a
+    # thought, and ``auto_retain: false`` still saved every turn.
+    thoughts: bool = True
+    document: bool = True
     metadata: dict[str, str] = {}
     context: str | None = None
     strategy: str | None = None

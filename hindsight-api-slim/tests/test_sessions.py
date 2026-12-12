@@ -180,6 +180,30 @@ def _lines(item: dict) -> list[tuple[str, str]]:
     return [(t["role"], t["content"]) for t in (json.loads(line) for line in item["content"].split("\n"))]
 
 
+async def test_a_first_append_that_loses_a_deadlock_creating_its_bank_is_retried(memory, request_context, monkeypatch):
+    """A session's first append creates the bank; that transaction can lose a deadlock to another bank's
+    index DDL (#5830) and is redone whole instead of answering 500."""
+    import asyncpg
+
+    real = memory._ensure_bank_exists
+    calls = 0
+
+    async def deadlock_once(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise asyncpg.exceptions.DeadlockDetectedError("deadlock detected")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(memory, "_ensure_bank_exists", deadlock_once)
+    bank = _bank()
+    await memory.sessions.append(
+        bank, "s1", _req({"id": "a", "role": "user", "text": "hi"}), request_context=request_context
+    )
+    assert calls == 2
+    assert await _turns(memory, bank, "s1", request_context) == [("user", "hi")]
+
+
 async def test_append_takes_each_message_once_and_a_retry_stores_nothing_twice(memory, request_context):
     bank = _bank()
     s = memory.sessions
