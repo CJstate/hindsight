@@ -8,6 +8,7 @@ code reads, not a wording.
 """
 
 import pytest
+from pydantic import ValidationError
 
 from hindsight_api import LLMConfig
 from hindsight_api.engine.reflect.agent import _abstain_answer_from
@@ -37,15 +38,24 @@ _MEMORY = [
 
 
 async def _answer(question: str, context: str, memory: list[str] = _MEMORY) -> str:
-    result = await LLMConfig.from_env().call(
-        messages=[
-            {"role": "system", "content": build_abstain_answer_system_prompt(None, None, None)},
-            {"role": "user", "content": build_abstain_answer_prompt(question, context, memory, None)},
-        ],
-        scope="reflect",
-        temperature=0.0,
-        response_format=AbstainAnswer,
-    )
+    # As the reflect agent asks it: strict schema, and once more when the reply does not fit (Gemma
+    # answers now and then with a copy of the schema).
+    for attempt in (1, 2):
+        try:
+            result = await LLMConfig.from_env().call(
+                messages=[
+                    {"role": "system", "content": build_abstain_answer_system_prompt(None, None, None)},
+                    {"role": "user", "content": build_abstain_answer_prompt(question, context, memory, None)},
+                ],
+                scope="reflect",
+                temperature=0.0,
+                response_format=AbstainAnswer,
+                strict_schema=True,
+            )
+            break
+        except ValidationError:
+            if attempt == 2:
+                raise
     reply = _abstain_answer_from(result.content)
     return reply.answer.strip() if reply.applies else ""
 

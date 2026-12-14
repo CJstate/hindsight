@@ -66,25 +66,22 @@ SINGLE_TEXT_TABLES = {"kb_passages": kb_passages_search_key, "session_turns": se
 # A session turn's searchable text is capped: a long one (a tool's output) is indexed by its first and
 # last 4 KB. Measured at 1M turns (2026-12): 5.95 GB -> 4.32 GB on disk, and ranking a common word
 # p50 449 -> 144 ms, as ts_rank_cd reads every matching row's vector. The insert, the reindex after
-# an import and the search snippet all use this one expression, so the snippet only ever shows words
+# an import and the search snippet all use this one function, so the snippet only ever shows words
 # the index holds (cutting it from the whole text also cost +170 ms p50).
 SESSION_TURN_TEXT_CAP_BYTES = 8192
 SESSION_TURN_TEXT_KEEP_CHARS = 4096
 
 
-def session_turns_indexed_text(text_sql: str) -> str:
-    """The part of a turn's ``text`` that is indexed, as SQL over ``text_sql`` (a column or a bind).
+def session_turns_indexed_text(text: str | None) -> str:
+    """The part of a turn's ``text`` that is indexed: a long one's first and last 4 KB.
 
-    Not cut on a ``SQL_ASCII`` database: there ``left()``/``right()`` count bytes, split a multibyte
-    character and fail the whole statement (#5986), an append included. Such a database indexes
-    the whole text, slower on long tool outputs but correct; every other encoding cuts by character.
-    """
-    return (
-        f"CASE WHEN current_setting('server_encoding') = 'SQL_ASCII' THEN coalesce({text_sql}, '') "
-        f"WHEN octet_length({text_sql}) > {SESSION_TURN_TEXT_CAP_BYTES} "
-        f"THEN left({text_sql}, {SESSION_TURN_TEXT_KEEP_CHARS}) || ' ' || right({text_sql}, {SESSION_TURN_TEXT_KEEP_CHARS}) "
-        f"ELSE coalesce({text_sql}, '') END"
-    )
+    Cut in Python, by character, never in SQL: on a ``SQL_ASCII`` database ``left()``/``right()``
+    count bytes, split a multibyte character and fail the statement, an append included (#5986).
+    The callers bind the result instead of the column."""
+    text = text or ""
+    if len(text.encode()) <= SESSION_TURN_TEXT_CAP_BYTES:
+        return text
+    return f"{text[:SESSION_TURN_TEXT_KEEP_CHARS]} {text[-SESSION_TURN_TEXT_KEEP_CHARS:]}"
 
 
 def create_session_turns_native_index(conn: Any, schema_prefix: str) -> None:

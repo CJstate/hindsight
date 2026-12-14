@@ -108,16 +108,16 @@ def _search_vector_sql(text_sql: str) -> str | None:
     """What a turn's ``search_vector`` is written as on the configured backend, or None where nothing is
     written (pg_textsearch and pgroonga index ``text`` itself; pg_search's column is generated). The
     same 'simple' words as the knowledge passages (knowledge/store.py), over the capped text
-    (``session_turns_indexed_text``: a long turn's first and last 4 KB).
+    (``session_turns_indexed_text``: a long turn's first and last 4 KB), which ``text_sql`` binds:
+    it is cut in Python, never in SQL.
 
     Stored, not an expression index: ranking then reads the vector instead of recomputing it for every
     match, which measured 45x slower at 1M turns."""
     config = get_config()
-    capped = session_turns_indexed_text(text_sql)
     if config.text_search_extension == "native":
-        return f"to_tsvector('simple', {capped})"
+        return f"to_tsvector('simple', {text_sql})"
     return pg_search_vector_expr(
-        config, text_col=f"({capped})", context_col=None, signals_col=None, native_inline=False
+        config, text_col=f"({text_sql})", context_col=None, signals_col=None, native_inline=False
     )
 
 
@@ -158,15 +158,15 @@ class PostgresTurnStore(TurnStore):
         columns = "bank_id, session_id, seq, role, created_at, text, data, message_id"
         values = "$1, $2, $3, $4, $5, $6, $7::jsonb, $8"
         # Oracle has no search_vector: its Oracle Text index reads ``text`` itself.
-        # Typed: the capped-text expression names the bind three times, and octet_length is overloaded.
-        vector = None if conn.backend_type == "oracle" else _search_vector_sql("$6::text")
+        vector = None if conn.backend_type == "oracle" else _search_vector_sql("$9::text")
         if vector:
             columns += ", search_vector"
             values += f", {vector}"
         rows = []
         for t in turns:
             row = _to_row(t, index_tool_output)
-            rows.append((bank_id, session_id, t.seq, t.role, t.at, row.text, row.data, t.id))
+            args = (bank_id, session_id, t.seq, t.role, t.at, row.text, row.data, t.id)
+            rows.append((*args, session_turns_indexed_text(row.text)) if vector else args)
         await conn.executemany(f"INSERT INTO {fq_table('session_turns')} ({columns}) VALUES ({values})", rows)
 
     async def message_id_at(self, conn: Any, bank_id: str, session_id: str, seq: int) -> str | None:
@@ -276,17 +276,9 @@ class PostgresTurnStore(TurnStore):
             if search.role is not None:
                 args.append(search.role)
                 where += f" AND t.role = ${len(args)}"
-            if backend_type == "oracle":
-                snippet = f"DBMS_LOB.SUBSTR(t.text, {_SNIPPET_CHARS}, 1)"
-            else:
-                # Whatever the backend matched with, the snippet is cut around the query's plain words, from
-                # the indexed (capped) text: the words a hit can come from, and cutting from the whole
-                # text cost +170 ms p50 on long tool outputs.
-                args.append(" | ".join(tokens))
-                snippet = (
-                    f"ts_headline('simple', {session_turns_indexed_text('t.text')}, to_tsquery('simple', ${len(args)}), "
-                    f'\'MaxWords={_SNIPPET_WORDS}, MinWords={_SNIPPET_WORDS // 2}, StartSel="", StopSel=""\')'
-                )
+            # Oracle cuts its snippet here (CLOB, by character); Postgres reads the page's text whole and
+            # cuts it below, in Python, around the query's words.
+            snippet = f"DBMS_LOB.SUBSTR(t.text, {_SNIPPET_CHARS}, 1)" if backend_type == "oracle" else "t.text"
             args.append(search.limit + 1)
             # Two steps: the page's keys, best first, then the snippet for those rows only. ts_headline
             # in the ranking query ran on every match before the LIMIT. The score is the rank, not the
@@ -327,16 +319,30 @@ class PostgresTurnStore(TurnStore):
                 """,
                 *args,
             )
+            snippets = [r["snippet"] or "" for r in rows]
+            if backend_type != "oracle" and snippets:
+                # Whatever the backend matched with, the snippet is cut around the query's plain words, from
+                # the indexed (capped) text: the words a hit can come from, and cutting from the whole
+                # text cost +170 ms p50 on long tool outputs. The text is capped in Python and bound: cut
+                # in SQL, a SQL_ASCII database split a multibyte character and failed the search (#5986).
+                heads = await conn.fetch(
+                    "SELECT ts_headline('simple', u.x, to_tsquery('simple', $1), "
+                    f'\'MaxWords={_SNIPPET_WORDS}, MinWords={_SNIPPET_WORDS // 2}, StartSel="", StopSel=""\') AS h '
+                    "FROM unnest($2::text[]) WITH ORDINALITY AS u(x, i) ORDER BY u.i",
+                    " | ".join(tokens),
+                    [session_turns_indexed_text(s) for s in snippets],
+                )
+                snippets = [h["h"] or "" for h in heads]
         hits = [
             SessionSearchHit(
                 session_id=r["session_id"],
                 seq=int(r["seq"]),
                 role=r["role"],
                 at=r["created_at"],
-                snippet=(r["snippet"] or "").strip(),
+                snippet=snippet.strip(),
                 score=round(float(r["score"]), 6),
             )
-            for r in rows
+            for r, snippet in zip(rows, snippets)
         ]
         return TurnSearchResult(hits=hits[: search.limit], more=len(hits) > search.limit)
 
@@ -373,14 +379,22 @@ class PostgresTurnStore(TurnStore):
 async def index_restored_turns(conn_or_backend: Any, bank_id: str) -> None:
     """Write ``search_vector`` for turns a bank import inserted straight into ``session_turns``: an
     archive carries none (it is the source backend's), and the target writes its own."""
-    vector = _search_vector_sql("text")
+    vector = _search_vector_sql("$4::text")
     if not vector:
         return
     async with as_connection(conn_or_backend) as conn:
         if conn.backend_type == "oracle":
             return
-        await conn.execute(
-            f"UPDATE {fq_table('session_turns')} SET search_vector = {vector} "
+        # The indexed part is cut in Python (session_turns_indexed_text), so each row is written with
+        # its own bind. ponytail: one pass over the import's turns, held in memory; batch by seq if
+        # imports grow past a few hundred thousand turns.
+        rows = await conn.fetch(
+            f"SELECT session_id, seq, text FROM {fq_table('session_turns')} "
             "WHERE bank_id = $1 AND text IS NOT NULL AND search_vector IS NULL",
             bank_id,
+        )
+        await conn.executemany(
+            f"UPDATE {fq_table('session_turns')} SET search_vector = {vector} "
+            "WHERE bank_id = $1 AND session_id = $2 AND seq = $3",
+            [(bank_id, r["session_id"], r["seq"], session_turns_indexed_text(r["text"])) for r in rows],
         )

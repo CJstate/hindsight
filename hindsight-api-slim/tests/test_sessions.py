@@ -1942,13 +1942,18 @@ async def test_an_append_sent_again_stores_nothing_twice_and_leaves_the_watcher_
     assert await _column(memory, bank, "s1", "watch_state") == state
 
 
-def test_the_indexed_text_is_not_cut_in_sql_on_a_sql_ascii_database():
-    """#5986: on SQL_ASCII, left()/right() count bytes and split a multibyte character, failing the
-    append. The cut is skipped there (whole text indexed); other encodings cut by character."""
-    from hindsight_api._text_search import session_turns_indexed_text
+def test_the_indexed_text_is_cut_by_character_in_python():
+    """#5986: cut in SQL, a SQL_ASCII database split a multibyte character and failed the append."""
+    from hindsight_api._text_search import SESSION_TURN_TEXT_KEEP_CHARS, session_turns_indexed_text
 
-    sql = session_turns_indexed_text("t.text")
-    assert sql.index("current_setting('server_encoding') = 'SQL_ASCII'") < sql.index("left(")
+    assert session_turns_indexed_text("short") == "short"
+    assert session_turns_indexed_text(None) == ""
+    long = "作" * 3000 + "😀" * 3000  # 9 KB + 12 KB of multibyte characters
+    capped = session_turns_indexed_text(long)
+    # Whole characters: the first and the last 4,096 of them, never a split byte.
+    head, tail = long[:SESSION_TURN_TEXT_KEEP_CHARS], long[-SESSION_TURN_TEXT_KEEP_CHARS:]
+    assert capped == f"{head} {tail}" and head.startswith("作" * 3000) and tail.endswith("😀" * 3000)
+    assert capped.encode().decode() == capped
 
 
 async def test_a_long_multibyte_turn_is_stored_and_found(memory, request_context):
