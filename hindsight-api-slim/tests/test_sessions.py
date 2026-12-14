@@ -1192,6 +1192,17 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
     [
         ("> 🧠 **Thanks to Hindsight thought #7**, I kept K at 1024.", "used", "I kept K at 1024."),
         (
+            "> 🧠 Hindsight thought #7 — K is 1024; all clear: this change does not touch K.",
+            "not_needed",
+            "this change does not touch K.",
+        ),
+        (
+            "> 🧠 Hindsight thought #7 — K is 1000; outdated: the commit it cites sets 1024.",
+            "wrong",
+            "the commit it cites sets 1024.",
+        ),
+        # The words asked before 2026-12-14, still written by agents in sessions started earlier.
+        (
             "> 🧠 Hindsight thought #7 — K is 1024; no change: I already used 1024.",
             "not_needed",
             "I already used 1024.",

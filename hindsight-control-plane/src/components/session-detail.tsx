@@ -1603,7 +1603,7 @@ const VERDICT_STYLE = {
   used: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   known: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
   not_needed: "bg-muted text-muted-foreground",
-  wrong: "bg-red-500/10 text-red-700 dark:text-red-400",
+  wrong: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
 } as const;
 
 function verdictLabel(t: Translate, verdict: string | undefined) {

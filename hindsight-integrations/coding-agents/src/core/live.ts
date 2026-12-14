@@ -63,6 +63,9 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * before it acts, and "it guides what you do next" sent a thought it was about to follow to "already
  * had it" ("The running-app rule is the part I missed" was filed there). The next step it changes is
  * now a credit; "already had it" is only what it knew or was already doing.
+ * "All clear" / "outdated" (2026-12-14): the user reads these lines, and "no change" / "wrong" read as
+ * Hindsight failing. A thought that changed nothing is memory confirming the work needs nothing more,
+ * and one the agent finds false is set aside from then on. The server reads the old words too.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
@@ -85,12 +88,12 @@ export const LIVE_DECLARATION =
   `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
   "If no, only because it does not apply to your work or repeats what you just did or said (a right " +
   "thought you had missed is not this: act on it now, and credit it):\n" +
-  `${NOTE_DISMISS} <what it said>; no change: <why>\n` +
+  `${NOTE_DISMISS} <what it said>; all clear: <why>\n` +
   'Several thoughts that changed nothing share one line, naming each: "> 🧠 Hindsight thoughts #12, #14 — ' +
-  '<what they said, briefly>; no change: <why>". A thought you used or found wrong keeps its own line.\n' +
-  "If it is wrong (what it claims is false: its source does not say it, or the code or a later decision " +
+  '<what they said, briefly>; all clear: <why>". A thought you used or found outdated keeps its own line.\n' +
+  "If it is outdated or wrong (what it claims is false: its source does not say it, or the code or a later decision " +
   "contradicts it; a loosely quoted source for a true point is not wrong):\n" +
-  `${NOTE_DISMISS} <what it said>; wrong: <why>`;
+  `${NOTE_DISMISS} <what it said>; outdated: <why>`;
 
 const git = (cwd: string, ...args: string[]): string => {
   try {
@@ -132,8 +135,8 @@ export function renderNote(n: SessionThought, cwd?: string): string {
   return (
     `${NOTE_LEAD.replace("thought:", `thought #${num}:`)} ${n.text.trim()} Source: ${whereFor(n.source, cwd)}${quote ? ` — "${quote}"` : ""}` +
     `. Share it with the user in your next message: "${noteCredit(num)} …" if you did or will do something differently because of it, ` +
-    `else "${noteDismiss(num)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is ` +
-    `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; no change: …"`
+    `else "${noteDismiss(num)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is ` +
+    `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; all clear: …"`
   );
 }
 

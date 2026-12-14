@@ -150,10 +150,13 @@ DISMISS_RE = re.compile(
 )
 NOTE_NUMBER_RE = re.compile(r"#(\d+)")
 NOTE_SEARCH_RE = re.compile(r"#?(\d+)")
-# The verdict after a not-needed line's "<what it said>;": "wrong:" when the agent found the note
-# false or outdated, else not needed ("no change:", or the older ", already done" / ", set aside").
-_WRONG_RE = re.compile(r"[;.]\s*wrong:\s*", re.I)
-_NO_CHANGE_RE = re.compile(r"[;.]\s*no change:\s*", re.I)
+# The verdict after a not-needed line's "<what it said>;": "outdated:" when the agent found the note
+# false or outdated, else not needed ("all clear:"). The user reads these lines, so they say what the
+# check gave them (2026-12-14): "all clear" is memory confirming nothing needs changing, where "no
+# change" read as Hindsight having failed; "wrong" became "outdated". The old words are still read:
+# agents keep them from sessions started before the change.
+_WRONG_RE = re.compile(r"[;.]\s*(?:outdated|wrong):\s*", re.I)
+_NO_CHANGE_RE = re.compile(r"[;.]\s*(?:all clear|no change):\s*", re.I)
 # "already had it:": right and on the work, but the agent had it already. Split from "no change"
 # (2026-12-09): that one answer held confirmations, off-topic notes and recaps alike, so a reading of
 # 139 thoughts found 37 useful or better where the agent's verdicts showed 10 used.
@@ -165,9 +168,9 @@ def thought_feedback(text: str) -> dict[int, ThoughtFeedback]:
     """The verdict and reason an agent's message gives each note it names, by note number.
 
     Bound to the lines the agent is asked to write (coding-agents ``live.ts``): "**Thanks to
-    Hindsight thought #N**, <what changed>" is used; "Hindsight thought #N — <what it said>; no
-    change: <why>" is not needed, "...; already had it: <how>" is known, and "...; wrong: <why>" is
-    wrong. Used wins within one message.
+    Hindsight thought #N**, <what changed>" is used; "Hindsight thought #N — <what it said>; all
+    clear: <why>" is not needed, "...; already had it: <how>" is known, and "...; outdated: <why>" is
+    wrong (the older "no change:" and "wrong:" are read the same). Used wins within one message.
     """
     out: dict[int, ThoughtFeedback] = {}
     for line in text.splitlines():

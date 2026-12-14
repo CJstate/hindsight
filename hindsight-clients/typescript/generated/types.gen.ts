@@ -8521,7 +8521,7 @@ export type SessionDetail = {
   /**
    * Verdicts
    *
-   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
    */
   verdicts?: {
     [key: string]: number;
@@ -8926,7 +8926,7 @@ export type SessionSummary = {
   /**
    * Verdicts
    *
-   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
    */
   verdicts?: {
     [key: string]: number;

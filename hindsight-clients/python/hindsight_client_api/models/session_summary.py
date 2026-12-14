@@ -34,7 +34,7 @@ class SessionSummary(BaseModel):
     message_count: StrictInt = Field(description="Messages the client sent.")
     checked_count: StrictInt = Field(description="Moments the watcher checked against memory.")
     thought_count: StrictInt = Field(description="Thoughts Hindsight sent the agent.")
-    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).")
+    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / all clear / outdated: ...`).")
     turn_count: StrictInt = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
     saved_turns: StrictInt = Field(description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).")
     unsaved_turns: StrictInt = Field(description="Turns after the last saved one, waiting for the next save.")

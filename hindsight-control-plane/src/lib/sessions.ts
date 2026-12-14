@@ -160,8 +160,10 @@ const TONE: Record<FlowKey, FlowTone> = {
   sent: "flow",
   used: "good",
   known: "flow",
-  notNeeded: "warn",
-  wrong: "bad",
+  // "All clear" is memory confirming the work, and an outdated thought is set aside: neither is a
+  // failure the chart should paint amber or red (2026-12-14).
+  notNeeded: "quiet",
+  wrong: "warn",
   noAnswer: "quiet",
 };
 

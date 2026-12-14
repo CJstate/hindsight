@@ -175,7 +175,7 @@ def notes_block(notes: list[SessionThought]) -> str:
         # The same credit the plugin's recall asks for, so the user sees memory at work.
         "Tell the user about every note, one line each, naming it by its number: one that shaped what you do, starting with "
         f'"{NOTE_CREDIT} <what it told you>"; one you did not need, starting with '
-        f'"{NOTE_DISMISS} <what it said>; not needed here: <why>". '
+        f'"{NOTE_DISMISS} <what it said>; all clear: <why>". '
         "Never use the first line for a note you did not use.",
     ]
     for n in notes:

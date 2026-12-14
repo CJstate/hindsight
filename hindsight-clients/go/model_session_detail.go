@@ -32,7 +32,7 @@ type SessionDetail struct {
 	CheckedCount int32 `json:"checked_count"`
 	// Thoughts Hindsight sent the agent.
 	ThoughtCount int32 `json:"thought_count"`
-	// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
+	// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
 	Verdicts map[string]int32 `json:"verdicts,omitempty"`
 	// Turns the session has stored, by `seq`: the last turn's `seq`.
 	TurnCount int32 `json:"turn_count"`

@@ -26101,7 +26101,7 @@
             },
             "type": "object",
             "title": "Verdicts",
-            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / no change / wrong: ...`)."
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
           },
           "turn_count": {
             "type": "integer",
@@ -26733,7 +26733,7 @@
             },
             "type": "object",
             "title": "Verdicts",
-            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / no change / wrong: ...`)."
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
           },
           "turn_count": {
             "type": "integer",

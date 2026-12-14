@@ -113,10 +113,11 @@ can: a note is a claim with evidence, not an order.
 ### 5. The agent says what it did with it
 
 The client asks the agent to answer each note in one line, in front of the user: it **used** it, it
-was **not needed**, or it was **wrong**, with a short reason. Hindsight reads those lines from the
+**already had it**, it was **all clear** (memory checked the work and found nothing to change), or it
+was **outdated** (false or out of date, so Hindsight sets it aside), with a short reason. Hindsight reads those lines from the
 agent's next messages and stores the verdict on the note.
 
-Verdicts feed back into the session: a note set aside or called wrong is never raised again, in this
+Verdicts feed back into the session: a note set aside or called outdated is never raised again, in this
 session or in the next run of the same scheduled job. They are also the measure of the whole
 feature. A note that was used changed what the agent did.
 

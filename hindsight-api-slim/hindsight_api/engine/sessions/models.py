@@ -231,7 +231,7 @@ class SessionSummary(BaseModel):
         default_factory=dict,
         description="The agent's answer about each thought, counted once per thought, by verdict: `used` "
         "(`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — "
-        "...; already had it / no change / wrong: ...`).",
+        "...; already had it / all clear / outdated: ...`).",
     )
     turn_count: int = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
     saved_turns: int = Field(

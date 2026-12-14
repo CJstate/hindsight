@@ -93,7 +93,8 @@ const VERDICT_BAR: Record<(typeof VERDICTS)[number], string> = {
   used: "bg-emerald-500",
   known: "bg-sky-500",
   not_needed: "bg-muted-foreground/40",
-  wrong: "bg-red-500",
+  // Amber, not red: a thought the agent found outdated is set aside, not a failure (2026-12-14).
+  wrong: "bg-amber-500",
 };
 const VERDICT_FLOW = {
   used: "used",
