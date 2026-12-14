@@ -24,7 +24,7 @@ async def main() -> None:
     # Send the messages since the last append, in the OpenAI chat format your agent likely
     # keeps already, each with your own id: sending one again (a retry after a lost response)
     # stores nothing twice. The first append creates the session.
-    r = await client.sessions.append_session_events(
+    r = await client.sessions.append_session(
         "my-bank",
         session_id,
         SessionAppendRequest.from_dict({
@@ -43,11 +43,11 @@ async def main() -> None:
     # [/docs:sessions-append]
 
     # [docs:sessions-thoughts]
-    # Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+    # Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
     # the response carries the thoughts after it, so a thought is handed over until you confirm it.
     delivered = 0
-    r = await client.sessions.append_session_events(
-        "my-bank", session_id, SessionAppendRequest(ack=delivered)
+    r = await client.sessions.append_session(
+        "my-bank", session_id, SessionAppendRequest(acked_thought=delivered)
     )
     for thought in r.thoughts:
         source = thought.source.document_id if thought.source else "memory"
@@ -58,20 +58,20 @@ async def main() -> None:
     # [docs:sessions-turn-end]
     # The end of a turn saves the conversation into the session's document
     # (`session:<id>` unless you named one), where memories are extracted from it.
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         "my-bank",
         session_id,
         SessionAppendRequest.from_dict({
             "messages": [{"id": "4", "role": "assistant", "content": "Fixed: half cents round down."}],
             "turn_end": True,
-            "ack": delivered,
+            "acked_thought": delivered,
         }),
     )
     # [/docs:sessions-turn-end]
 
     # [docs:sessions-get]
     # One session: its counts, what the agent is working on, and every thought with what the agent
-    # said it did with it (used, already had it, not needed, or wrong).
+    # said it did with it (used, already had it, all clear, or outdated).
     s = await client.sessions.get_session("my-bank", session_id)
     print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.outcomes, s.verdicts)
     for thought in s.thoughts:
@@ -100,7 +100,7 @@ async def main() -> None:
 
     # [docs:sessions-search]
     # The turns of the bank's sessions whose words match, best first, with the words around each
-    # match. Filter by session, by time (`var_from` / `to`) and by role.
+    # match. Filter by session, by time (`start_date` / `end_date`) and by role.
     found = await client.sessions.search_sessions("my-bank", q="half cents rounding", role="user", limit=25)
     for hit in found.hits:
         print(hit.session_id, hit.seq, hit.role, hit.snippet)

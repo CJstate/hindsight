@@ -88,19 +88,19 @@ let lastSearch: SearchState = NO_SEARCH;
 /** Thoughts the agent answered about, whatever it said. */
 const answered = (s: SessionSummary) => Object.values(s.verdicts).reduce((a, b) => a + (b ?? 0), 0);
 
-const VERDICTS = ["used", "known", "not_needed", "wrong"] as const;
+const VERDICTS = ["used", "known", "all_clear", "outdated"] as const;
 const VERDICT_BAR: Record<(typeof VERDICTS)[number], string> = {
   used: "bg-emerald-500",
   known: "bg-sky-500",
-  not_needed: "bg-muted-foreground/40",
+  all_clear: "bg-muted-foreground/40",
   // Amber, not red: a thought the agent found outdated is set aside, not a failure (2026-12-14).
-  wrong: "bg-amber-500",
+  outdated: "bg-amber-500",
 };
 const VERDICT_FLOW = {
   used: "used",
   known: "known",
-  not_needed: "notNeeded",
-  wrong: "wrong",
+  all_clear: "allClear",
+  outdated: "outdated",
 } as const;
 
 /** The thoughts every listed session got, and how the agent answered them: one bar, one share. */
@@ -108,13 +108,15 @@ function ThoughtTotals({ totals }: { totals: SessionTotals }) {
   const t = useTranslations("sessionsView");
   const count = (v: (typeof VERDICTS)[number]) => totals.verdicts[v] ?? 0;
   const answeredCount = VERDICTS.reduce((sum, v) => sum + count(v), 0);
-  const noAnswer = Math.max(0, totals.thoughts - answeredCount);
+  const noAnswer = Math.max(0, totals.thought_count - answeredCount);
   const helped = count("used") + count("known");
-  const pct = (n: number) => (totals.thoughts ? (100 * n) / totals.thoughts : 0);
+  const pct = (n: number) => (totals.thought_count ? (100 * n) / totals.thought_count : 0);
   return (
     <div className="mb-4 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <div className="text-sm font-medium">{t("totalsTitle", { count: totals.thoughts })}</div>
+        <div className="text-sm font-medium">
+          {t("totalsTitle", { count: totals.thought_count })}
+        </div>
         {answeredCount > 0 && (
           <div className="text-sm" title={t("totalsHelpedHint")}>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
@@ -418,7 +420,9 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
           {t("sessionCount", { count: total })}
         </div>
       )}
-      {loaded && !searching && totals && totals.thoughts > 0 && <ThoughtTotals totals={totals} />}
+      {loaded && !searching && totals && totals.thought_count > 0 && (
+        <ThoughtTotals totals={totals} />
+      )}
 
       {searching ? (
         <SearchResults search={debounced} locale={locale} onOpenSession={onOpenSession} />
@@ -544,11 +548,11 @@ function SearchResults({
   useEffect(() => {
     if (!currentBank) return;
     let live = true;
-    const { start_date: from, end_date: to } = windowOf(search);
+    const { start_date, end_date } = windowOf(search);
     Promise.all([
       client.searchSessions(currentBank, search.query, {
-        from,
-        to,
+        start_date,
+        end_date,
         role: search.role === ANY ? undefined : search.role,
         sessionIds: search.session === ANY ? undefined : [search.session],
         limit: HIT_LIMIT,

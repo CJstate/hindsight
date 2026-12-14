@@ -42,7 +42,7 @@ const agent = (
   })),
 });
 
-const note = (minute: number, verdict?: "used" | "wrong"): SessionThoughtLog => ({
+const note = (minute: number, verdict?: "used" | "outdated"): SessionThoughtLog => ({
   seq: minute,
   number: 100 + minute,
   text: "note",
@@ -50,7 +50,7 @@ const note = (minute: number, verdict?: "used" | "wrong"): SessionThoughtLog => 
   memory_ids: [],
   source: null,
   created_at: `2026-10-19T19:${String(minute).padStart(2, "0")}:40Z`,
-  handed_at: null,
+  delivered_at: null,
   feedback: verdict ? { verdict, reason: "" } : null,
 });
 
@@ -99,7 +99,7 @@ describe("sessions", () => {
       message_count: 40,
       checked_count: 12,
       thought_count: 2,
-      verdicts: { used: 1, wrong: 1 },
+      verdicts: { used: 1, outdated: 1 },
       outcomes: {
         thought: 2,
         repeat: 1,
@@ -114,7 +114,7 @@ describe("sessions", () => {
     expect(counts.notChecked).toBe(4);
     expect(counts.skipped[0]).toEqual({ reason: "note limit reached", count: 5 });
     // Verdicts come from the server's counts, not the thoughts list (retention drops old ones).
-    expect(counts).toMatchObject({ sent: 2, used: 1, wrong: 1, notNeeded: 0 });
+    expect(counts).toMatchObject({ sent: 2, used: 1, outdated: 1, allClear: 0 });
   });
 
   const counts = {
@@ -129,8 +129,8 @@ describe("sessions", () => {
     sent: 2,
     used: 1,
     known: 0,
-    notNeeded: 0,
-    wrong: 0,
+    allClear: 0,
+    outdated: 0,
   };
   const edges = (c: typeof counts) => {
     const flow = sessionFlow(c);
@@ -163,7 +163,7 @@ describe("sessions", () => {
     expect(edges({ ...counts, used: 0, known: 1 })).toEqual(
       expect.arrayContaining(["sent>known=1", "sent>noAnswer=1"])
     );
-    // No node without a link ("failed", "wrong", "notNeeded" had nothing).
+    // No node without a link ("failed", "outdated", "allClear" had nothing).
     expect(sessionFlow(counts).nodes.map((n) => n.key)).not.toContain("failed");
   });
 
@@ -273,14 +273,14 @@ describe("summary sentences", () => {
         {
           trigger: "request",
           moment: "",
-          feedback: { verdict: "not_needed", reason: "  already done " },
+          feedback: { verdict: "all_clear", reason: "  already done " },
         },
         "Don't care if you break my codex"
       )
     ).toEqual({
       kind: "request",
       text: "Don't care if you break my codex",
-      verdict: "not_needed",
+      verdict: "all_clear",
       reason: "already done",
     });
     const s = thoughtSummary({ trigger: "odd", moment: "x".repeat(200), feedback: null }, null);
@@ -402,8 +402,8 @@ describe("one check on the workflow", () => {
       exit: "used",
       tone: "good",
     });
-    expect(cycleOf(sent, { feedback: { verdict: "wrong", reason: "" } })).toMatchObject({
-      exit: "wrong",
+    expect(cycleOf(sent, { feedback: { verdict: "outdated", reason: "" } })).toMatchObject({
+      exit: "outdated",
       tone: "bad",
     });
     // Not answered yet: past "sent", waiting on the agent.
@@ -425,8 +425,8 @@ describe("the workflow for the whole session", () => {
       repeat: 1,
       used: 1,
       known: 0,
-      notNeeded: 1,
-      wrong: 2,
+      allClear: 1,
+      outdated: 2,
     } as Parameters<typeof workflowTotals>[0];
     const totals = workflowTotals(totalsInput);
     // One stage per decision, each with all its outcomes.
@@ -445,7 +445,7 @@ describe("the workflow for the whole session", () => {
       { key: "silent", count: 4 },
       { key: "failed", count: 1 },
     ]);
-    expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "known", "notNeeded", "wrong", "noAnswer"]);
+    expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "known", "allClear", "outdated", "noAnswer"]);
     expect(totals[4].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
     expect(totals[3].exits.map((x) => x.key)).toEqual(["repeat"]);
   });

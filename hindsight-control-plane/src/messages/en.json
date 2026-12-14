@@ -2955,8 +2955,8 @@
       "sent": "Sent to the agent",
       "used": "Used",
       "known": "Already had it",
-      "notNeeded": "All clear",
-      "wrong": "Outdated",
+      "allClear": "All clear",
+      "outdated": "Outdated",
       "noAnswer": "No answer yet",
       "notChecked": "Not checked",
       "looked": "Checked against memory",
@@ -2973,8 +2973,8 @@
       "sent": "Reached the agent on its next step.",
       "used": "The agent said the thought changed its work.",
       "known": "Right and relevant, but the agent already knew it.",
-      "notNeeded": "Memory checked the work and found nothing to change: it didn't apply, or the agent had just done it.",
-      "wrong": "The agent found it false or out of date. Hindsight sets it aside from now on.",
+      "allClear": "Memory checked the work and found nothing to change: it didn't apply, or the agent had just done it.",
+      "outdated": "The agent found it false or out of date. Hindsight sets it aside from now on.",
       "noAnswer": "The agent hasn't answered yet.",
       "notChecked": "Dropped before a check: a new request came first, or the turn ended.",
       "looked": "One reflect call against memory.",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {The agent used it.} other {The agent used it: {reason}.}}",
       "known": "{reason, select, none {The agent already had it.} other {The agent already had it: {reason}.}}",
-      "not_needed": "{reason, select, none {All clear: nothing to change.} other {All clear: {reason}.}}",
-      "wrong": "{reason, select, none {Outdated, set aside.} other {Outdated, set aside: {reason}.}}",
+      "all_clear": "{reason, select, none {All clear: nothing to change.} other {All clear: {reason}.}}",
+      "outdated": "{reason, select, none {Outdated, set aside.} other {Outdated, set aside: {reason}.}}",
       "none": "The agent hasn't answered yet."
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "The agent used it",
       "known": "The agent already had it",
-      "not_needed": "All clear",
-      "wrong": "Outdated, set aside"
+      "all_clear": "All clear",
+      "outdated": "Outdated, set aside"
     },
     "traceSearched": "Searched memory",
     "traceFound": "“{query}” → {count, plural, one {# memory} other {# memories}}",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "{count} used",
       "known": "{count} already had",
-      "not_needed": "{count} all clear",
-      "wrong": "{count} outdated"
+      "all_clear": "{count} all clear",
+      "outdated": "{count} outdated"
     }
   }
 }

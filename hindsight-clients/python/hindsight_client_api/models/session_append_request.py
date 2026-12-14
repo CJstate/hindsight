@@ -33,9 +33,9 @@ class SessionAppendRequest(BaseModel):
     messages: Optional[Annotated[List[SessionMessage], Field(max_length=500)]] = None
     state: Optional[SessionState] = None
     turn_end: Optional[StrictBool] = Field(default=False, description="The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.")
-    ack: Optional[Annotated[int, Field(strict=True, ge=0)]] = None
+    acked_thought: Optional[Annotated[int, Field(strict=True, ge=0)]] = None
     session: Optional[SessionOptions] = None
-    __properties: ClassVar[List[str]] = ["messages", "state", "turn_end", "ack", "session"]
+    __properties: ClassVar[List[str]] = ["messages", "state", "turn_end", "acked_thought", "session"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -94,10 +94,10 @@ class SessionAppendRequest(BaseModel):
         if self.state is None and "state" in self.model_fields_set:
             _dict['state'] = None
 
-        # set to None if ack (nullable) is None
+        # set to None if acked_thought (nullable) is None
         # and model_fields_set contains the field
-        if self.ack is None and "ack" in self.model_fields_set:
-            _dict['ack'] = None
+        if self.acked_thought is None and "acked_thought" in self.model_fields_set:
+            _dict['acked_thought'] = None
 
         # set to None if session (nullable) is None
         # and model_fields_set contains the field
@@ -119,7 +119,7 @@ class SessionAppendRequest(BaseModel):
             "messages": [SessionMessage.from_dict(_item) for _item in obj["messages"]] if obj.get("messages") is not None else None,
             "state": SessionState.from_dict(obj["state"]) if obj.get("state") is not None else None,
             "turn_end": obj.get("turn_end") if obj.get("turn_end") is not None else False,
-            "ack": obj.get("ack"),
+            "acked_thought": obj.get("acked_thought"),
             "session": SessionOptions.from_dict(obj["session"]) if obj.get("session") is not None else None
         })
         return _obj

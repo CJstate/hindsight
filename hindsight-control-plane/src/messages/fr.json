@@ -2955,8 +2955,8 @@
       "sent": "Envoyées à l'agent",
       "used": "Utilisées",
       "known": "Déjà su",
-      "notNeeded": "Inutiles",
-      "wrong": "Fausses",
+      "allClear": "Inutiles",
+      "outdated": "Fausses",
       "noAnswer": "Sans réponse",
       "notChecked": "Non vérifiés",
       "looked": "Vérifié avec la mémoire",
@@ -2973,8 +2973,8 @@
       "sent": "Transmis à l'agent à son étape suivante.",
       "used": "L'agent a dit que la pensée a changé son travail.",
       "known": "Juste et pertinent, mais l'agent le savait déjà.",
-      "notNeeded": "L'agent l'avait déjà fait, ou cela ne s'applique pas.",
-      "wrong": "L'agent a dit que la source ne dit pas cela, ou que c'est dépassé.",
+      "allClear": "L'agent l'avait déjà fait, ou cela ne s'applique pas.",
+      "outdated": "L'agent a dit que la source ne dit pas cela, ou que c'est dépassé.",
       "noAnswer": "L'agent n'en a encore rien dit.",
       "notChecked": "Mis de côté avant vérification : une nouvelle demande est arrivée avant, ou le tour s'est terminé.",
       "looked": "Vérifié avec la mémoire par un appel à reflect.",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {L'agent l'a utilisée.} other {L'agent l'a utilisée : {reason}.}}",
       "known": "{reason, select, none {L'agent le savait déjà.} other {L'agent le savait déjà : {reason}.}}",
-      "not_needed": "{reason, select, none {L'agent n'en avait pas besoin.} other {L'agent n'en avait pas besoin : {reason}.}}",
-      "wrong": "{reason, select, none {L'agent a dit qu'elle était fausse.} other {L'agent a dit qu'elle était fausse : {reason}.}}",
+      "all_clear": "{reason, select, none {L'agent n'en avait pas besoin.} other {L'agent n'en avait pas besoin : {reason}.}}",
+      "outdated": "{reason, select, none {L'agent a dit qu'elle était fausse.} other {L'agent a dit qu'elle était fausse : {reason}.}}",
       "none": "L'agent n'a pas encore répondu."
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "L'agent l'a utilisée",
       "known": "L'agent le savait déjà",
-      "not_needed": "L'agent n'en avait pas besoin",
-      "wrong": "L'agent l'a jugée fausse"
+      "all_clear": "L'agent n'en avait pas besoin",
+      "outdated": "L'agent l'a jugée fausse"
     },
     "traceSearched": "A cherché dans la mémoire",
     "traceFound": "« {query} » → {count} souvenirs",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "{count} utilisées",
       "known": "{count} déjà connues",
-      "not_needed": "{count} pas utiles",
-      "wrong": "{count} fausses"
+      "all_clear": "{count} pas utiles",
+      "outdated": "{count} fausses"
     }
   }
 }

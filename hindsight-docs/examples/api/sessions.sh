@@ -33,8 +33,8 @@ hindsight session append my-bank "$SESSION_ID" --messages-file "$MESSAGES_FILE"
 
 
 # [docs:sessions-thoughts]
-# With no message, an append just fetches the thoughts after --ack (the seq of the last thought you delivered).
-hindsight session append my-bank "$SESSION_ID" --ack 0
+# With no message, an append just fetches the thoughts after --acked-thought (the seq of the last thought you delivered).
+hindsight session append my-bank "$SESSION_ID" --acked-thought 0
 # [/docs:sessions-thoughts]
 
 

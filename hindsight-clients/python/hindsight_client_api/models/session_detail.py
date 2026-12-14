@@ -37,10 +37,10 @@ class SessionDetail(BaseModel):
     message_count: StrictInt = Field(description="Messages the client sent.")
     checked_count: StrictInt = Field(description="Moments the watcher checked against memory.")
     thought_count: StrictInt = Field(description="Thoughts Hindsight sent the agent.")
-    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).")
+    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).")
     turn_count: StrictInt = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
-    saved_turns: StrictInt = Field(description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).")
-    unsaved_turns: StrictInt = Field(description="Turns after the last saved one, waiting for the next save.")
+    saved_turn_count: StrictInt = Field(description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).")
+    unsaved_turn_count: StrictInt = Field(description="Turns after the last saved one, waiting for the next save.")
     acked_thought: StrictInt = Field(description="The `seq` of the last thought the client delivered.")
     checking: StrictBool
     created_at: datetime
@@ -54,7 +54,7 @@ class SessionDetail(BaseModel):
     recent_moments: List[MomentRecord] = Field(description="The latest moments, oldest first.")
     turns_since_save: StrictInt = Field(description="Turns ended since the last save.")
     save_every_turns: StrictInt = Field(description="The save comes once this many turns have ended (with `document`).")
-    __properties: ClassVar[List[str]] = ["session_id", "document_id", "settings", "message_count", "checked_count", "thought_count", "verdicts", "turn_count", "saved_turns", "unsaved_turns", "acked_thought", "checking", "created_at", "last_event_at", "metadata", "request", "turn_open", "files", "outcomes", "thoughts", "recent_moments", "turns_since_save", "save_every_turns"]
+    __properties: ClassVar[List[str]] = ["session_id", "document_id", "settings", "message_count", "checked_count", "thought_count", "verdicts", "turn_count", "saved_turn_count", "unsaved_turn_count", "acked_thought", "checking", "created_at", "last_event_at", "metadata", "request", "turn_open", "files", "outcomes", "thoughts", "recent_moments", "turns_since_save", "save_every_turns"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -144,8 +144,8 @@ class SessionDetail(BaseModel):
             "thought_count": obj.get("thought_count"),
             "verdicts": obj.get("verdicts"),
             "turn_count": obj.get("turn_count"),
-            "saved_turns": obj.get("saved_turns"),
-            "unsaved_turns": obj.get("unsaved_turns"),
+            "saved_turn_count": obj.get("saved_turn_count"),
+            "unsaved_turn_count": obj.get("unsaved_turn_count"),
             "acked_thought": obj.get("acked_thought"),
             "checking": obj.get("checking"),
             "created_at": obj.get("created_at"),

@@ -19,7 +19,7 @@ describe("selectTools", () => {
   });
 
   it("gives a live session two reads, recall and reflect, and nothing that writes", () => {
-    const cfg = resolveConfig({ harness: "claude-code", autoInject: "live" });
+    const cfg = resolveConfig({ harness: "claude-code", autoInject: "thoughts" });
     const tools = selectTools(cfg, stubClient, "b");
     expect(tools.map((t) => t.name)).toEqual(["hindsight_recall", "hindsight_reflect"]);
     expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
@@ -37,7 +37,7 @@ describe("selectTools", () => {
         ["The key lives in ~/.sdebench/env."]
       ),
     } as unknown as HindsightClient;
-    const cfg = resolveConfig({ harness: "claude-code", autoInject: "live" });
+    const cfg = resolveConfig({ harness: "claude-code", autoInject: "thoughts" });
     const [recall, reflect] = selectTools(cfg, client, "b");
     expect(JSON.parse((await recall.handler({ query: "gemma key" })).content[0].text)).toEqual({
       memories: ["The key lives in ~/.sdebench/env."],

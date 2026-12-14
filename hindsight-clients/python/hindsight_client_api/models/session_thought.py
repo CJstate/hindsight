@@ -27,7 +27,7 @@ class SessionThought(BaseModel):
     """
     A thought for the agent.
     """ # noqa: E501
-    seq: StrictInt = Field(description="Its position among the session's thoughts: acknowledge it by sending it back as `ack`.")
+    seq: StrictInt = Field(description="Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`.")
     number: StrictInt = Field(description="Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.")
     text: StrictStr
     source: Optional[SessionThoughtSource] = None

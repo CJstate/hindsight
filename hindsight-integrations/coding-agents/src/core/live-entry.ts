@@ -1,5 +1,5 @@
 /**
- * The live session's hook (`autoInject: "live"`, see core/session-sync.ts), for every harness
+ * The live session's hook (`autoInject: "thoughts"`, see core/session-sync.ts), for every harness
  * with a PostToolUse hook that hands `additionalContext` to the model (Claude Code, Codex;
  * SESSION_HARNESSES in core/session-events.ts names each one's entry file and how to read its
  * transcript). A hook in two halves, so the agent never waits on memory:

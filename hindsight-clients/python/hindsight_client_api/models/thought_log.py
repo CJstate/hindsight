@@ -41,9 +41,9 @@ class ThoughtLog(BaseModel):
     source: Optional[SessionThoughtSource] = None
     trace: Optional[ThoughtTrace] = None
     created_at: datetime
-    handed_at: Optional[datetime] = None
+    delivered_at: Optional[datetime] = None
     feedback: Optional[ThoughtFeedback] = None
-    __properties: ClassVar[List[str]] = ["seq", "number", "text", "trigger", "moment", "turn_seq", "from_seq", "memory_ids", "source", "trace", "created_at", "handed_at", "feedback"]
+    __properties: ClassVar[List[str]] = ["seq", "number", "text", "trigger", "moment", "turn_seq", "from_seq", "memory_ids", "source", "trace", "created_at", "delivered_at", "feedback"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -113,10 +113,10 @@ class ThoughtLog(BaseModel):
         if self.trace is None and "trace" in self.model_fields_set:
             _dict['trace'] = None
 
-        # set to None if handed_at (nullable) is None
+        # set to None if delivered_at (nullable) is None
         # and model_fields_set contains the field
-        if self.handed_at is None and "handed_at" in self.model_fields_set:
-            _dict['handed_at'] = None
+        if self.delivered_at is None and "delivered_at" in self.model_fields_set:
+            _dict['delivered_at'] = None
 
         # set to None if feedback (nullable) is None
         # and model_fields_set contains the field
@@ -146,7 +146,7 @@ class ThoughtLog(BaseModel):
             "source": SessionThoughtSource.from_dict(obj["source"]) if obj.get("source") is not None else None,
             "trace": ThoughtTrace.from_dict(obj["trace"]) if obj.get("trace") is not None else None,
             "created_at": obj.get("created_at"),
-            "handed_at": obj.get("handed_at"),
+            "delivered_at": obj.get("delivered_at"),
             "feedback": ThoughtFeedback.from_dict(obj["feedback"]) if obj.get("feedback") is not None else None
         })
         return _obj

@@ -1,7 +1,7 @@
 /**
- * The conversation as a Hindsight session (servers with `POST .../sessions/{id}/events`): the
+ * The conversation as a Hindsight session (servers with `POST .../sessions/{id}`): the
  * plugin only streams the conversation and hands notes over. Saving the conversation into memory
- * and, with `autoInject: "live"`, the live session (what a moment is, what the agent was already
+ * and, with `autoInject: "thoughts"`, the live session (what a moment is, what the agent was already
  * told, the reflect question) all happen on the server.
  *
  * One sync reads the transcript's new complete lines, sends them as session messages (plus the
@@ -54,7 +54,7 @@ export type SessionClient = Pick<HindsightClient, "appendSession">;
 export interface SessionSyncState {
   /** Bytes of the transcript already sent. */
   offset: number;
-  /** The last note handed to the hooks to deliver; sent back as `ack`. */
+  /** The last note handed to the hooks to deliver; sent back as `acked_thought`. */
   ack: number;
   /** The changed files last sent, by hash. */
   filesHash: string;
@@ -282,7 +282,7 @@ export async function syncSession(args: {
           messages: messages.slice(i, i + BATCH),
           ...(last && filesState ? { state: filesState } : {}),
           ...(last && args.turnEnd ? { turn_end: true } : {}),
-          ack: state.ack,
+          acked_thought: state.ack,
           ...(state.opened ? {} : { session: args.options() }),
         },
         APPEND_TIMEOUT_MS
@@ -309,7 +309,7 @@ export async function syncSession(args: {
 }
 
 /**
- * The session as this plugin sets it up: the live session on with `autoInject: "live"`, and the
+ * The session as this plugin sets it up: the live session on with `autoInject: "thoughts"`, and the
  * conversation saved at the end of each turn into the document the plugin has always written
  * (`conversation:<session>`), filed exactly as the plugin's own write-back files it — so a bank
  * reads the same whether the plugin or the session wrote it. `retainSessions: false` turns the

@@ -6641,7 +6641,7 @@ export type MomentRecord = {
   /**
    * Repeat Reason
    *
-   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or found wrong, or as one sent in the last 10 minutes.
+   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or called outdated, or as one sent in the last 10 minutes.
    */
   repeat_reason?: "same_words" | "same_memories" | "own_session" | "set_aside" | "recent" | null;
   /**
@@ -8456,11 +8456,11 @@ export type SessionAppendRequest = {
    */
   turn_end?: boolean;
   /**
-   * Ack
+   * Acked Thought
    *
    * The `seq` of the last thought this client delivered. The response carries the thoughts after it. Omit it to get every thought the session has not had acknowledged.
    */
-  ack?: number | null;
+  acked_thought?: number | null;
   session?: SessionOptions | null;
 };
 
@@ -8471,7 +8471,7 @@ export type SessionAppendResponse = {
   /**
    * Thoughts
    *
-   * Thoughts after `ack`, oldest first.
+   * Thoughts after `acked_thought`, oldest first.
    */
   thoughts: Array<SessionThought>;
   /**
@@ -8521,7 +8521,7 @@ export type SessionDetail = {
   /**
    * Verdicts
    *
-   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
    */
   verdicts?: {
     [key: string]: number;
@@ -8533,17 +8533,17 @@ export type SessionDetail = {
    */
   turn_count: number;
   /**
-   * Saved Turns
+   * Saved Turn Count
    *
    * Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
    */
-  saved_turns: number;
+  saved_turn_count: number;
   /**
-   * Unsaved Turns
+   * Unsaved Turn Count
    *
    * Turns after the last saved one, waiting for the next save.
    */
-  unsaved_turns: number;
+  unsaved_turn_count: number;
   /**
    * Acked Thought
    *
@@ -8926,7 +8926,7 @@ export type SessionSummary = {
   /**
    * Verdicts
    *
-   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
    */
   verdicts?: {
     [key: string]: number;
@@ -8938,17 +8938,17 @@ export type SessionSummary = {
    */
   turn_count: number;
   /**
-   * Saved Turns
+   * Saved Turn Count
    *
    * Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
    */
-  saved_turns: number;
+  saved_turn_count: number;
   /**
-   * Unsaved Turns
+   * Unsaved Turn Count
    *
    * Turns after the last saved one, waiting for the next save.
    */
-  unsaved_turns: number;
+  unsaved_turn_count: number;
   /**
    * Acked Thought
    *
@@ -8986,7 +8986,7 @@ export type SessionThought = {
   /**
    * Seq
    *
-   * Its position among the session's thoughts: acknowledge it by sending it back as `ack`.
+   * Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`.
    */
   seq: number;
   /**
@@ -9031,15 +9031,15 @@ export type SessionThoughtSource = {
  */
 export type SessionTotals = {
   /**
-   * Thoughts
+   * Thought Count
    *
    * Thoughts sent to the agent.
    */
-  thoughts: number;
+  thought_count: number;
   /**
    * Verdicts
    *
-   * How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.
+   * How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`.
    */
   verdicts?: {
     [key: string]: number;
@@ -9479,9 +9479,9 @@ export type ThoughtFeedback = {
   /**
    * Verdict
    *
-   * used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
+   * used: it changed the work; known: right and on the work, but the agent already had it; all_clear: it does not apply, or only repeats what the agent did or said; outdated: its source does not say it, or it no longer holds
    */
-  verdict: "used" | "known" | "not_needed" | "wrong";
+  verdict: "used" | "known" | "all_clear" | "outdated";
   /**
    * Reason
    *
@@ -9547,11 +9547,11 @@ export type ThoughtLog = {
    */
   created_at: string;
   /**
-   * Handed At
+   * Delivered At
    *
    * When it first went back to the client.
    */
-  handed_at?: string | null;
+  delivered_at?: string | null;
   feedback?: ThoughtFeedback | null;
 };
 
@@ -13989,185 +13989,6 @@ export type ListDocumentChunksResponses = {
 export type ListDocumentChunksResponse =
   ListDocumentChunksResponses[keyof ListDocumentChunksResponses];
 
-export type AppendSessionEventsData = {
-  body: SessionAppendRequest;
-  headers?: {
-    /**
-     * Authorization
-     */
-    authorization?: string | null;
-  };
-  path: {
-    /**
-     * Bank Id
-     */
-    bank_id: string;
-    /**
-     * Session Id
-     */
-    session_id: string;
-  };
-  query?: never;
-  url: "/v1/default/banks/{bank_id}/sessions/{session_id}/events";
-};
-
-export type AppendSessionEventsErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type AppendSessionEventsError = AppendSessionEventsErrors[keyof AppendSessionEventsErrors];
-
-export type AppendSessionEventsResponses = {
-  /**
-   * Successful Response
-   */
-  200: SessionAppendResponse;
-};
-
-export type AppendSessionEventsResponse =
-  AppendSessionEventsResponses[keyof AppendSessionEventsResponses];
-
-export type ListSessionsData = {
-  body?: never;
-  headers?: {
-    /**
-     * Authorization
-     */
-    authorization?: string | null;
-  };
-  path: {
-    /**
-     * Bank Id
-     */
-    bank_id: string;
-  };
-  query?: {
-    /**
-     * Q
-     *
-     * Case-insensitive match on the session id; a note number ("#123" or "123") also finds the session that got that note
-     */
-    q?: string | null;
-    /**
-     * Limit
-     *
-     * Max sessions to return. Values above 500 are trimmed to 500.
-     */
-    limit?: number;
-    /**
-     * Offset
-     */
-    offset?: number;
-    /**
-     * Start Date
-     *
-     * Keep the sessions last active from this ISO datetime (inclusive)
-     */
-    start_date?: string | null;
-    /**
-     * End Date
-     *
-     * Keep the sessions last active before this ISO datetime
-     */
-    end_date?: string | null;
-  };
-  url: "/v1/default/banks/{bank_id}/sessions";
-};
-
-export type ListSessionsErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
-
-export type ListSessionsResponses = {
-  /**
-   * Successful Response
-   */
-  200: SessionListResponse;
-};
-
-export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsResponses];
-
-export type SearchSessionsData = {
-  body?: never;
-  headers?: {
-    /**
-     * Authorization
-     */
-    authorization?: string | null;
-  };
-  path: {
-    /**
-     * Bank Id
-     */
-    bank_id: string;
-  };
-  query: {
-    /**
-     * Q
-     *
-     * The words to find.
-     */
-    q: string;
-    /**
-     * Session Ids
-     *
-     * Only these sessions.
-     */
-    session_ids?: Array<string> | null;
-    /**
-     * From
-     *
-     * Only turns from this time on.
-     */
-    from?: string | null;
-    /**
-     * To
-     *
-     * Only turns before this time.
-     */
-    to?: string | null;
-    /**
-     * Role
-     *
-     * Only what the user said, or only what the assistant said.
-     */
-    role?: "user" | "assistant" | null;
-    /**
-     * Limit
-     *
-     * Max hits to return. Values above 100 are trimmed to 100.
-     */
-    limit?: number;
-  };
-  url: "/v1/default/banks/{bank_id}/sessions/search";
-};
-
-export type SearchSessionsErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type SearchSessionsError = SearchSessionsErrors[keyof SearchSessionsErrors];
-
-export type SearchSessionsResponses = {
-  /**
-   * Successful Response
-   */
-  200: SessionSearchResponse;
-};
-
-export type SearchSessionsResponse = SearchSessionsResponses[keyof SearchSessionsResponses];
-
 export type DeleteSessionData = {
   body?: never;
   headers?: {
@@ -14287,6 +14108,184 @@ export type UpdateSessionResponses = {
 };
 
 export type UpdateSessionResponse = UpdateSessionResponses[keyof UpdateSessionResponses];
+
+export type AppendSessionData = {
+  body: SessionAppendRequest;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}";
+};
+
+export type AppendSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AppendSessionError = AppendSessionErrors[keyof AppendSessionErrors];
+
+export type AppendSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionAppendResponse;
+};
+
+export type AppendSessionResponse = AppendSessionResponses[keyof AppendSessionResponses];
+
+export type ListSessionsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+  };
+  query?: {
+    /**
+     * Q
+     *
+     * Case-insensitive match on the session id; a note number ("#123" or "123") also finds the session that got that note
+     */
+    q?: string | null;
+    /**
+     * Limit
+     *
+     * Max sessions to return. Values above 500 are trimmed to 500.
+     */
+    limit?: number;
+    /**
+     * Offset
+     */
+    offset?: number;
+    /**
+     * Start Date
+     *
+     * Keep the sessions last active from this ISO datetime (inclusive)
+     */
+    start_date?: string | null;
+    /**
+     * End Date
+     *
+     * Keep the sessions last active before this ISO datetime
+     */
+    end_date?: string | null;
+  };
+  url: "/v1/default/banks/{bank_id}/sessions";
+};
+
+export type ListSessionsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
+
+export type ListSessionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionListResponse;
+};
+
+export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsResponses];
+
+export type SearchSessionsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+  };
+  query: {
+    /**
+     * Q
+     *
+     * The words to find.
+     */
+    q: string;
+    /**
+     * Session Ids
+     *
+     * Only these sessions.
+     */
+    session_ids?: Array<string> | null;
+    /**
+     * Start Date
+     *
+     * Only turns from this time on (inclusive).
+     */
+    start_date?: string | null;
+    /**
+     * End Date
+     *
+     * Only turns before this time.
+     */
+    end_date?: string | null;
+    /**
+     * Role
+     *
+     * Only what the user said, or only what the assistant said.
+     */
+    role?: "user" | "assistant" | null;
+    /**
+     * Limit
+     *
+     * Max hits to return. Values above 100 are trimmed to 100.
+     */
+    limit?: number;
+  };
+  url: "/v1/default/banks/{bank_id}/sessions/search";
+};
+
+export type SearchSessionsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SearchSessionsError = SearchSessionsErrors[keyof SearchSessionsErrors];
+
+export type SearchSessionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionSearchResponse;
+};
+
+export type SearchSessionsResponse = SearchSessionsResponses[keyof SearchSessionsResponses];
 
 export type ListSessionTurnsData = {
   body?: never;

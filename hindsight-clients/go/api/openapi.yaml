@@ -4734,15 +4734,157 @@ paths:
       summary: List document chunks
       tags:
       - Documents
-  /v1/default/banks/{bank_id}/sessions/{session_id}/events:
+  /v1/default/banks/{bank_id}/sessions/{session_id}:
+    delete:
+      description: "Delete the session, with its moments, thoughts and turns. The\
+        \ document it saved into the bank stays (delete it as a document); memories\
+        \ extracted from it are not touched."
+      operationId: delete_session
+      parameters:
+      - explode: false
+        in: path
+        name: bank_id
+        required: true
+        schema:
+          title: Bank Id
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: authorization
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+          description: Successful Response
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete a session
+      tags:
+      - Sessions
+    get:
+      description: "The session's summary, the request the agent is working on, its\
+        \ latest moments, and its thoughts with what the agent made of each."
+      operationId: get_session
+      parameters:
+      - explode: false
+        in: path
+        name: bank_id
+        required: true
+        schema:
+          title: Bank Id
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: authorization
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
+          description: Successful Response
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a session
+      tags:
+      - Sessions
+    patch:
+      description: "Turn `document`, `thoughts`, `drop_saved_turns` or `index_tool_output`\
+        \ on or off. The flags left out stay as they are."
+      operationId: update_session
+      parameters:
+      - explode: false
+        in: path
+        name: bank_id
+        required: true
+        schema:
+          title: Bank Id
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: authorization
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionUpdateRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummary'
+          description: Successful Response
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Change a session's flags
+      tags:
+      - Sessions
     post:
       description: |-
         Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.
 
         Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
 
-        Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
-      operationId: append_session_events
+        Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+      operationId: append_session
       parameters:
       - explode: false
         in: path
@@ -4918,10 +5060,10 @@ paths:
           nullable: true
           type: array
         style: form
-      - description: Only turns from this time on.
+      - description: Only turns from this time on (inclusive).
         explode: true
         in: query
-        name: from
+        name: start_date
         required: false
         schema:
           format: date-time
@@ -4931,7 +5073,7 @@ paths:
       - description: Only turns before this time.
         explode: true
         in: query
-        name: to
+        name: end_date
         required: false
         schema:
           format: date-time
@@ -4984,149 +5126,6 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Search sessions
-      tags:
-      - Sessions
-  /v1/default/banks/{bank_id}/sessions/{session_id}:
-    delete:
-      description: "Delete the session, with its moments, thoughts and turns. The\
-        \ document it saved into the bank stays (delete it as a document); memories\
-        \ extracted from it are not touched."
-      operationId: delete_session
-      parameters:
-      - explode: false
-        in: path
-        name: bank_id
-        required: true
-        schema:
-          title: Bank Id
-          type: string
-        style: simple
-      - explode: false
-        in: path
-        name: session_id
-        required: true
-        schema:
-          title: Session Id
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: authorization
-        required: false
-        schema:
-          nullable: true
-          type: string
-        style: simple
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteResponse'
-          description: Successful Response
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Delete a session
-      tags:
-      - Sessions
-    get:
-      description: "The session's summary, the request the agent is working on, its\
-        \ latest moments, and its thoughts with what the agent made of each."
-      operationId: get_session
-      parameters:
-      - explode: false
-        in: path
-        name: bank_id
-        required: true
-        schema:
-          title: Bank Id
-          type: string
-        style: simple
-      - explode: false
-        in: path
-        name: session_id
-        required: true
-        schema:
-          title: Session Id
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: authorization
-        required: false
-        schema:
-          nullable: true
-          type: string
-        style: simple
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SessionDetail'
-          description: Successful Response
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Get a session
-      tags:
-      - Sessions
-    patch:
-      description: "Turn `document`, `thoughts`, `drop_saved_turns` or `index_tool_output`\
-        \ on or off. The flags left out stay as they are."
-      operationId: update_session
-      parameters:
-      - explode: false
-        in: path
-        name: bank_id
-        required: true
-        schema:
-          title: Bank Id
-          type: string
-        style: simple
-      - explode: false
-        in: path
-        name: session_id
-        required: true
-        schema:
-          title: Session Id
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: authorization
-        required: false
-        schema:
-          nullable: true
-          type: string
-        style: simple
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SessionUpdateRequest'
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SessionSummary'
-          description: Successful Response
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Change a session's flags
       tags:
       - Sessions
   /v1/default/banks/{bank_id}/sessions/{session_id}/turns:
@@ -15969,19 +15968,19 @@ components:
         not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
       example:
         thought: thought
-        ms: 4
+        ms: 9
         repeat_reason: same_words
         trigger: trigger
-        repeat_of: 9
-        steps: 9
+        repeat_of: 6
+        steps: 8
         moment: moment
         at: 2000-01-23T04:56:07.000+00:00
         started_at: 2000-01-23T04:56:07.000+00:00
-        turn_seq: 7
+        turn_seq: 4
         outcome: outcome
-        thought_number: 5
+        thought_number: 9
         seen_at: 2000-01-23T04:56:07.000+00:00
-        from_seq: 1
+        from_seq: 5
       properties:
         at:
           description: "When it ended: the check's answer, or when the moment was\
@@ -18135,6 +18134,7 @@ components:
       title: RunSettingModel
     SessionAppendRequest:
       example:
+        acked_thought: 0
         session:
           thoughts: true
           metadata:
@@ -18149,7 +18149,6 @@ components:
           tags:
           - tags
           - tags
-        ack: 0
         messages:
         - role: user
           model_call:
@@ -18304,7 +18303,7 @@ components:
             \ new in between, it is the same turn end."
           title: Turn End
           type: boolean
-        ack:
+        acked_thought:
           minimum: 0.0
           nullable: true
           type: integer
@@ -18331,7 +18330,7 @@ components:
         checking: true
       properties:
         thoughts:
-          description: "Thoughts after `ack`, oldest first."
+          description: "Thoughts after `acked_thought`, oldest first."
           items:
             $ref: '#/components/schemas/SessionThought'
           type: array
@@ -18369,7 +18368,6 @@ components:
             quote: ""
             mentioned_at: 2000-01-23T04:56:07.000+00:00
             document_id: document_id
-          handed_at: 2000-01-23T04:56:07.000+00:00
           memory_ids:
           - memory_ids
           - memory_ids
@@ -18377,12 +18375,12 @@ components:
           feedback:
             reason: ""
             verdict: used
-          number: 4
+          number: 1
           trace:
-            quote_score: 1.4894159098541704
+            quote_score: 7.457744773683766
             question: question
             answer: answer
-            reflect_ms: 6
+            reflect_ms: 1
             context: context
             memories:
             - id: id
@@ -18391,14 +18389,15 @@ components:
               text: text
             steps:
             - kind: kind
-              ms: 1
+              ms: 6
               detail: ""
             - kind: kind
-              ms: 1
+              ms: 6
               detail: ""
-          turn_seq: 7
+          turn_seq: 1
           text: text
-          seq: 2
+          delivered_at: 2000-01-23T04:56:07.000+00:00
+          seq: 7
           from_seq: 1
         - created_at: 2000-01-23T04:56:07.000+00:00
           trigger: trigger
@@ -18406,7 +18405,6 @@ components:
             quote: ""
             mentioned_at: 2000-01-23T04:56:07.000+00:00
             document_id: document_id
-          handed_at: 2000-01-23T04:56:07.000+00:00
           memory_ids:
           - memory_ids
           - memory_ids
@@ -18414,12 +18412,12 @@ components:
           feedback:
             reason: ""
             verdict: used
-          number: 4
+          number: 1
           trace:
-            quote_score: 1.4894159098541704
+            quote_score: 7.457744773683766
             question: question
             answer: answer
-            reflect_ms: 6
+            reflect_ms: 1
             context: context
             memories:
             - id: id
@@ -18428,60 +18426,60 @@ components:
               text: text
             steps:
             - kind: kind
-              ms: 1
+              ms: 6
               detail: ""
             - kind: kind
-              ms: 1
+              ms: 6
               detail: ""
-          turn_seq: 7
+          turn_seq: 1
           text: text
-          seq: 2
+          delivered_at: 2000-01-23T04:56:07.000+00:00
+          seq: 7
           from_seq: 1
         metadata: "{}"
         turn_count: 5
         session_id: session_id
-        saved_turns: 2
         created_at: 2000-01-23T04:56:07.000+00:00
-        unsaved_turns: 7
         recent_moments:
         - thought: thought
-          ms: 4
+          ms: 9
           repeat_reason: same_words
           trigger: trigger
-          repeat_of: 9
-          steps: 9
+          repeat_of: 6
+          steps: 8
           moment: moment
           at: 2000-01-23T04:56:07.000+00:00
           started_at: 2000-01-23T04:56:07.000+00:00
-          turn_seq: 7
+          turn_seq: 4
           outcome: outcome
-          thought_number: 5
+          thought_number: 9
           seen_at: 2000-01-23T04:56:07.000+00:00
-          from_seq: 1
+          from_seq: 5
         - thought: thought
-          ms: 4
+          ms: 9
           repeat_reason: same_words
           trigger: trigger
-          repeat_of: 9
-          steps: 9
+          repeat_of: 6
+          steps: 8
           moment: moment
           at: 2000-01-23T04:56:07.000+00:00
           started_at: 2000-01-23T04:56:07.000+00:00
-          turn_seq: 7
+          turn_seq: 4
           outcome: outcome
-          thought_number: 5
+          thought_number: 9
           seen_at: 2000-01-23T04:56:07.000+00:00
-          from_seq: 1
+          from_seq: 5
         document_id: document_id
         checked_count: 6
         message_count: 0
         acked_thought: 9
         last_event_at: 2000-01-23T04:56:07.000+00:00
         thought_count: 1
-        turns_since_save: 6
+        turns_since_save: 9
         outcomes:
-          key: 3
-        save_every_turns: 8
+          key: 4
+        save_every_turns: 6
+        unsaved_turn_count: 7
         files:
         - path: path
           removed: 0
@@ -18490,6 +18488,7 @@ components:
           removed: 0
           added: 0
         turn_open: false
+        saved_turn_count: 2
       properties:
         session_id:
           title: Session Id
@@ -18516,21 +18515,21 @@ components:
             type: integer
           description: "The agent's answer about each thought, counted once per thought,\
             \ by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`,\
-            \ `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it\
-            \ / all clear / outdated: ...`)."
+            \ `all_clear` and `outdated` (`Hindsight thought #N — ...; already had\
+            \ it / all clear / outdated: ...`)."
           title: Verdicts
         turn_count:
           description: "Turns the session has stored, by `seq`: the last turn's `seq`."
           title: Turn Count
           type: integer
-        saved_turns:
+        saved_turn_count:
           description: "Turns saved into its document so far: the last saved turn's\
             \ `seq` (turns, not document lines)."
-          title: Saved Turns
+          title: Saved Turn Count
           type: integer
-        unsaved_turns:
+        unsaved_turn_count:
           description: "Turns after the last saved one, waiting for the next save."
-          title: Unsaved Turns
+          title: Unsaved Turn Count
           type: integer
         acked_thought:
           description: The `seq` of the last thought the client delivered.
@@ -18602,24 +18601,24 @@ components:
       - message_count
       - recent_moments
       - save_every_turns
-      - saved_turns
+      - saved_turn_count
       - session_id
       - settings
       - thought_count
       - thoughts
       - turn_count
       - turns_since_save
-      - unsaved_turns
+      - unsaved_turn_count
       title: SessionDetail
     SessionListResponse:
       example:
-        total: 3
-        offset: 4
-        limit: 2
+        total: 0
+        offset: 1
+        limit: 6
         totals:
           verdicts:
-            key: 1
-          thoughts: 7
+            key: 5
+          thought_count: 5
         items:
         - verdicts:
             key: 5
@@ -18638,15 +18637,15 @@ components:
           metadata: "{}"
           turn_count: 5
           session_id: session_id
-          saved_turns: 2
           created_at: 2000-01-23T04:56:07.000+00:00
-          unsaved_turns: 7
           document_id: document_id
           checked_count: 6
           message_count: 0
           acked_thought: 9
           last_event_at: 2000-01-23T04:56:07.000+00:00
           thought_count: 1
+          unsaved_turn_count: 7
+          saved_turn_count: 2
         - verdicts:
             key: 5
           settings:
@@ -18664,15 +18663,15 @@ components:
           metadata: "{}"
           turn_count: 5
           session_id: session_id
-          saved_turns: 2
           created_at: 2000-01-23T04:56:07.000+00:00
-          unsaved_turns: 7
           document_id: document_id
           checked_count: 6
           message_count: 0
           acked_thought: 9
           last_event_at: 2000-01-23T04:56:07.000+00:00
           thought_count: 1
+          unsaved_turn_count: 7
+          saved_turn_count: 2
       properties:
         items:
           items:
@@ -18988,15 +18987,15 @@ components:
         metadata: "{}"
         turn_count: 5
         session_id: session_id
-        saved_turns: 2
         created_at: 2000-01-23T04:56:07.000+00:00
-        unsaved_turns: 7
         document_id: document_id
         checked_count: 6
         message_count: 0
         acked_thought: 9
         last_event_at: 2000-01-23T04:56:07.000+00:00
         thought_count: 1
+        unsaved_turn_count: 7
+        saved_turn_count: 2
       properties:
         session_id:
           title: Session Id
@@ -19023,21 +19022,21 @@ components:
             type: integer
           description: "The agent's answer about each thought, counted once per thought,\
             \ by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`,\
-            \ `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it\
-            \ / all clear / outdated: ...`)."
+            \ `all_clear` and `outdated` (`Hindsight thought #N — ...; already had\
+            \ it / all clear / outdated: ...`)."
           title: Verdicts
         turn_count:
           description: "Turns the session has stored, by `seq`: the last turn's `seq`."
           title: Turn Count
           type: integer
-        saved_turns:
+        saved_turn_count:
           description: "Turns saved into its document so far: the last saved turn's\
             \ `seq` (turns, not document lines)."
-          title: Saved Turns
+          title: Saved Turn Count
           type: integer
-        unsaved_turns:
+        unsaved_turn_count:
           description: "Turns after the last saved one, waiting for the next save."
-          title: Unsaved Turns
+          title: Unsaved Turn Count
           type: integer
         acked_thought:
           description: The `seq` of the last thought the client delivered.
@@ -19065,12 +19064,12 @@ components:
       - created_at
       - document_id
       - message_count
-      - saved_turns
+      - saved_turn_count
       - session_id
       - settings
       - thought_count
       - turn_count
-      - unsaved_turns
+      - unsaved_turn_count
       title: SessionSummary
     SessionThought:
       description: A thought for the agent.
@@ -19085,7 +19084,7 @@ components:
       properties:
         seq:
           description: "Its position among the session's thoughts: acknowledge it\
-            \ by sending it back as `ack`."
+            \ by sending it back as `acked_thought`."
           title: Seq
           type: integer
         number:
@@ -19131,21 +19130,21 @@ components:
         to.
       example:
         verdicts:
-          key: 1
-        thoughts: 7
+          key: 5
+        thought_count: 5
       properties:
-        thoughts:
+        thought_count:
           description: Thoughts sent to the agent.
-          title: Thoughts
+          title: Thought Count
           type: integer
         verdicts:
           additionalProperties:
             type: integer
           description: "How the agent answered them: `used`, `known` (already had\
-            \ it), `not_needed`, `wrong`."
+            \ it), `all_clear`, `outdated`."
           title: Verdicts
       required:
-      - thoughts
+      - thought_count
       title: SessionTotals
     SessionTurnsResponse:
       description: "A page of the session's turns, in `seq` order."
@@ -19622,14 +19621,14 @@ components:
       properties:
         verdict:
           description: "used: it changed the work; known: right and on the work, but\
-            \ the agent already had it; not_needed: it does not apply, or only repeats\
-            \ what the agent did or said; wrong: its source does not say it, or it\
-            \ is outdated"
+            \ the agent already had it; all_clear: it does not apply, or only repeats\
+            \ what the agent did or said; outdated: its source does not say it, or\
+            \ it no longer holds"
           enum:
           - used
           - known
-          - not_needed
-          - wrong
+          - all_clear
+          - outdated
           title: Verdict
           type: string
         reason:
@@ -19650,7 +19649,6 @@ components:
           quote: ""
           mentioned_at: 2000-01-23T04:56:07.000+00:00
           document_id: document_id
-        handed_at: 2000-01-23T04:56:07.000+00:00
         memory_ids:
         - memory_ids
         - memory_ids
@@ -19658,12 +19656,12 @@ components:
         feedback:
           reason: ""
           verdict: used
-        number: 4
+        number: 1
         trace:
-          quote_score: 1.4894159098541704
+          quote_score: 7.457744773683766
           question: question
           answer: answer
-          reflect_ms: 6
+          reflect_ms: 1
           context: context
           memories:
           - id: id
@@ -19672,14 +19670,15 @@ components:
             text: text
           steps:
           - kind: kind
-            ms: 1
+            ms: 6
             detail: ""
           - kind: kind
-            ms: 1
+            ms: 6
             detail: ""
-        turn_seq: 7
+        turn_seq: 1
         text: text
-        seq: 2
+        delivered_at: 2000-01-23T04:56:07.000+00:00
+        seq: 7
         from_seq: 1
       properties:
         seq:
@@ -19721,7 +19720,7 @@ components:
           format: date-time
           title: Created At
           type: string
-        handed_at:
+        delivered_at:
           format: date-time
           nullable: true
           type: string
@@ -19739,10 +19738,10 @@ components:
       description: "How the server made a thought, step by step. Kept for thoughts\
         \ only: they are few."
       example:
-        quote_score: 1.4894159098541704
+        quote_score: 7.457744773683766
         question: question
         answer: answer
-        reflect_ms: 6
+        reflect_ms: 1
         context: context
         memories:
         - id: id
@@ -19751,10 +19750,10 @@ components:
           text: text
         steps:
         - kind: kind
-          ms: 1
+          ms: 6
           detail: ""
         - kind: kind
-          ms: 1
+          ms: 6
           detail: ""
       properties:
         question:
@@ -19945,7 +19944,7 @@ components:
         \ call and what it decided."
       example:
         kind: kind
-        ms: 1
+        ms: 6
         detail: ""
       properties:
         kind:

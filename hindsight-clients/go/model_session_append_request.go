@@ -23,7 +23,7 @@ type SessionAppendRequest struct {
 	State NullableSessionState `json:"state,omitempty"`
 	// The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.
 	TurnEnd *bool `json:"turn_end,omitempty"`
-	Ack NullableInt32 `json:"ack,omitempty"`
+	AckedThought NullableInt32 `json:"acked_thought,omitempty"`
 	Session NullableSessionOptions `json:"session,omitempty"`
 }
 
@@ -154,46 +154,46 @@ func (o *SessionAppendRequest) SetTurnEnd(v bool) {
 	o.TurnEnd = &v
 }
 
-// GetAck returns the Ack field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SessionAppendRequest) GetAck() int32 {
-	if o == nil || IsNil(o.Ack.Get()) {
+// GetAckedThought returns the AckedThought field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SessionAppendRequest) GetAckedThought() int32 {
+	if o == nil || IsNil(o.AckedThought.Get()) {
 		var ret int32
 		return ret
 	}
-	return *o.Ack.Get()
+	return *o.AckedThought.Get()
 }
 
-// GetAckOk returns a tuple with the Ack field value if set, nil otherwise
+// GetAckedThoughtOk returns a tuple with the AckedThought field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SessionAppendRequest) GetAckOk() (*int32, bool) {
+func (o *SessionAppendRequest) GetAckedThoughtOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.Ack.Get(), o.Ack.IsSet()
+	return o.AckedThought.Get(), o.AckedThought.IsSet()
 }
 
-// HasAck returns a boolean if a field has been set.
-func (o *SessionAppendRequest) HasAck() bool {
-	if o != nil && o.Ack.IsSet() {
+// HasAckedThought returns a boolean if a field has been set.
+func (o *SessionAppendRequest) HasAckedThought() bool {
+	if o != nil && o.AckedThought.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetAck gets a reference to the given NullableInt32 and assigns it to the Ack field.
-func (o *SessionAppendRequest) SetAck(v int32) {
-	o.Ack.Set(&v)
+// SetAckedThought gets a reference to the given NullableInt32 and assigns it to the AckedThought field.
+func (o *SessionAppendRequest) SetAckedThought(v int32) {
+	o.AckedThought.Set(&v)
 }
-// SetAckNil sets the value for Ack to be an explicit nil
-func (o *SessionAppendRequest) SetAckNil() {
-	o.Ack.Set(nil)
+// SetAckedThoughtNil sets the value for AckedThought to be an explicit nil
+func (o *SessionAppendRequest) SetAckedThoughtNil() {
+	o.AckedThought.Set(nil)
 }
 
-// UnsetAck ensures that no value is present for Ack, not even an explicit nil
-func (o *SessionAppendRequest) UnsetAck() {
-	o.Ack.Unset()
+// UnsetAckedThought ensures that no value is present for AckedThought, not even an explicit nil
+func (o *SessionAppendRequest) UnsetAckedThought() {
+	o.AckedThought.Unset()
 }
 
 // GetSession returns the Session field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -257,8 +257,8 @@ func (o SessionAppendRequest) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.TurnEnd) {
 		toSerialize["turn_end"] = o.TurnEnd
 	}
-	if o.Ack.IsSet() {
-		toSerialize["ack"] = o.Ack.Get()
+	if o.AckedThought.IsSet() {
+		toSerialize["acked_thought"] = o.AckedThought.Get()
 	}
 	if o.Session.IsSet() {
 		toSerialize["session"] = o.Session.Get()

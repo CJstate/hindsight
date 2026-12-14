@@ -2955,8 +2955,8 @@
       "sent": "送俾代理",
       "used": "用咗",
       "known": "早已知道",
-      "notNeeded": "唔需要",
-      "wrong": "錯",
+      "allClear": "唔需要",
+      "outdated": "錯",
       "noAnswer": "未回應",
       "notChecked": "冇檢查",
       "looked": "同記憶核對咗",
@@ -2973,8 +2973,8 @@
       "sent": "喺下一步送到代理。",
       "used": "代理話呢個諗法改變咗佢嘅工作。",
       "known": "啱嘅，同工作有關，但代理早已知道。",
-      "notNeeded": "代理已經做咗，或者唔適用。",
-      "wrong": "代理話來源冇咁講，或者已經過時。",
+      "allClear": "代理已經做咗，或者唔適用。",
+      "outdated": "代理話來源冇咁講，或者已經過時。",
       "noAnswer": "代理仲未講過乜。",
       "notChecked": "檢查前放低咗：新請求先到，或者回合完咗。",
       "looked": "用一次 reflect 同記憶核對。",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {代理用咗佢。} other {代理用咗佢：{reason}。}}",
       "known": "{reason, select, none {代理早已知道。} other {代理早已知道：{reason}。}}",
-      "not_needed": "{reason, select, none {代理唔需要佢。} other {代理唔需要佢：{reason}。}}",
-      "wrong": "{reason, select, none {代理話佢錯。} other {代理話佢錯：{reason}。}}",
+      "all_clear": "{reason, select, none {代理唔需要佢。} other {代理唔需要佢：{reason}。}}",
+      "outdated": "{reason, select, none {代理話佢錯。} other {代理話佢錯：{reason}。}}",
       "none": "代理仲未回應。"
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "代理用咗",
       "known": "代理早已知道",
-      "not_needed": "代理唔需要",
-      "wrong": "代理話佢錯"
+      "all_clear": "代理唔需要",
+      "outdated": "代理話佢錯"
     },
     "traceSearched": "搜尋咗記憶",
     "traceFound": "「{query}」→ {count} 條",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "用咗 {count}",
       "known": "已經知 {count}",
-      "not_needed": "唔需要 {count}",
-      "wrong": "錯 {count}"
+      "all_clear": "唔需要 {count}",
+      "outdated": "錯 {count}"
     }
   }
 }

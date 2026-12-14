@@ -32,14 +32,14 @@ type SessionDetail struct {
 	CheckedCount int32 `json:"checked_count"`
 	// Thoughts Hindsight sent the agent.
 	ThoughtCount int32 `json:"thought_count"`
-	// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
+	// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N — ...; already had it / all clear / outdated: ...`).
 	Verdicts map[string]int32 `json:"verdicts,omitempty"`
 	// Turns the session has stored, by `seq`: the last turn's `seq`.
 	TurnCount int32 `json:"turn_count"`
 	// Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
-	SavedTurns int32 `json:"saved_turns"`
+	SavedTurnCount int32 `json:"saved_turn_count"`
 	// Turns after the last saved one, waiting for the next save.
-	UnsavedTurns int32 `json:"unsaved_turns"`
+	UnsavedTurnCount int32 `json:"unsaved_turn_count"`
 	// The `seq` of the last thought the client delivered.
 	AckedThought int32 `json:"acked_thought"`
 	Checking bool `json:"checking"`
@@ -70,7 +70,7 @@ type _SessionDetail SessionDetail
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionDetail(sessionId string, documentId string, settings SessionSettings, messageCount int32, checkedCount int32, thoughtCount int32, turnCount int32, savedTurns int32, unsavedTurns int32, ackedThought int32, checking bool, createdAt time.Time, thoughts []ThoughtLog, recentMoments []MomentRecord, turnsSinceSave int32, saveEveryTurns int32) *SessionDetail {
+func NewSessionDetail(sessionId string, documentId string, settings SessionSettings, messageCount int32, checkedCount int32, thoughtCount int32, turnCount int32, savedTurnCount int32, unsavedTurnCount int32, ackedThought int32, checking bool, createdAt time.Time, thoughts []ThoughtLog, recentMoments []MomentRecord, turnsSinceSave int32, saveEveryTurns int32) *SessionDetail {
 	this := SessionDetail{}
 	this.SessionId = sessionId
 	this.DocumentId = documentId
@@ -79,8 +79,8 @@ func NewSessionDetail(sessionId string, documentId string, settings SessionSetti
 	this.CheckedCount = checkedCount
 	this.ThoughtCount = thoughtCount
 	this.TurnCount = turnCount
-	this.SavedTurns = savedTurns
-	this.UnsavedTurns = unsavedTurns
+	this.SavedTurnCount = savedTurnCount
+	this.UnsavedTurnCount = unsavedTurnCount
 	this.AckedThought = ackedThought
 	this.Checking = checking
 	this.CreatedAt = createdAt
@@ -307,52 +307,52 @@ func (o *SessionDetail) SetTurnCount(v int32) {
 	o.TurnCount = v
 }
 
-// GetSavedTurns returns the SavedTurns field value
-func (o *SessionDetail) GetSavedTurns() int32 {
+// GetSavedTurnCount returns the SavedTurnCount field value
+func (o *SessionDetail) GetSavedTurnCount() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.SavedTurns
+	return o.SavedTurnCount
 }
 
-// GetSavedTurnsOk returns a tuple with the SavedTurns field value
+// GetSavedTurnCountOk returns a tuple with the SavedTurnCount field value
 // and a boolean to check if the value has been set.
-func (o *SessionDetail) GetSavedTurnsOk() (*int32, bool) {
+func (o *SessionDetail) GetSavedTurnCountOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.SavedTurns, true
+	return &o.SavedTurnCount, true
 }
 
-// SetSavedTurns sets field value
-func (o *SessionDetail) SetSavedTurns(v int32) {
-	o.SavedTurns = v
+// SetSavedTurnCount sets field value
+func (o *SessionDetail) SetSavedTurnCount(v int32) {
+	o.SavedTurnCount = v
 }
 
-// GetUnsavedTurns returns the UnsavedTurns field value
-func (o *SessionDetail) GetUnsavedTurns() int32 {
+// GetUnsavedTurnCount returns the UnsavedTurnCount field value
+func (o *SessionDetail) GetUnsavedTurnCount() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.UnsavedTurns
+	return o.UnsavedTurnCount
 }
 
-// GetUnsavedTurnsOk returns a tuple with the UnsavedTurns field value
+// GetUnsavedTurnCountOk returns a tuple with the UnsavedTurnCount field value
 // and a boolean to check if the value has been set.
-func (o *SessionDetail) GetUnsavedTurnsOk() (*int32, bool) {
+func (o *SessionDetail) GetUnsavedTurnCountOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.UnsavedTurns, true
+	return &o.UnsavedTurnCount, true
 }
 
-// SetUnsavedTurns sets field value
-func (o *SessionDetail) SetUnsavedTurns(v int32) {
-	o.UnsavedTurns = v
+// SetUnsavedTurnCount sets field value
+func (o *SessionDetail) SetUnsavedTurnCount(v int32) {
+	o.UnsavedTurnCount = v
 }
 
 // GetAckedThought returns the AckedThought field value
@@ -745,8 +745,8 @@ func (o SessionDetail) ToMap() (map[string]interface{}, error) {
 		toSerialize["verdicts"] = o.Verdicts
 	}
 	toSerialize["turn_count"] = o.TurnCount
-	toSerialize["saved_turns"] = o.SavedTurns
-	toSerialize["unsaved_turns"] = o.UnsavedTurns
+	toSerialize["saved_turn_count"] = o.SavedTurnCount
+	toSerialize["unsaved_turn_count"] = o.UnsavedTurnCount
 	toSerialize["acked_thought"] = o.AckedThought
 	toSerialize["checking"] = o.Checking
 	toSerialize["created_at"] = o.CreatedAt
@@ -787,8 +787,8 @@ func (o *SessionDetail) UnmarshalJSON(data []byte) (err error) {
 		"checked_count",
 		"thought_count",
 		"turn_count",
-		"saved_turns",
-		"unsaved_turns",
+		"saved_turn_count",
+		"unsaved_turn_count",
 		"acked_thought",
 		"checking",
 		"created_at",

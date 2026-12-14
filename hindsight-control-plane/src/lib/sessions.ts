@@ -118,8 +118,8 @@ export function pipelineCounts(session: SessionDetail) {
     // Counted by the server, once per thought: the thoughts list loses old ones to retention.
     used: session.verdicts.used ?? 0,
     known: session.verdicts.known ?? 0,
-    notNeeded: session.verdicts.not_needed ?? 0,
-    wrong: session.verdicts.wrong ?? 0,
+    allClear: session.verdicts.all_clear ?? 0,
+    outdated: session.verdicts.outdated ?? 0,
   };
 }
 
@@ -139,8 +139,8 @@ export type FlowKey =
   | "sent"
   | "used"
   | "known"
-  | "notNeeded"
-  | "wrong"
+  | "allClear"
+  | "outdated"
   | "noAnswer";
 
 /** What a stage means, for its color: the main flow, a good end, a held one, a bad one, nothing. */
@@ -162,8 +162,8 @@ const TONE: Record<FlowKey, FlowTone> = {
   known: "flow",
   // "All clear" is memory confirming the work, and an outdated thought is set aside: neither is a
   // failure the chart should paint amber or red (2026-12-14).
-  notNeeded: "quiet",
-  wrong: "warn",
+  allClear: "quiet",
+  outdated: "warn",
   noAnswer: "quiet",
 };
 
@@ -196,9 +196,9 @@ export function sessionFlow(c: PipelineCounts) {
     ["wrote", "repeat", c.repeat],
     ["sent", "used", c.used],
     ["sent", "known", c.known],
-    ["sent", "notNeeded", c.notNeeded],
-    ["sent", "wrong", c.wrong],
-    ["sent", "noAnswer", c.sent - c.used - c.known - c.notNeeded - c.wrong],
+    ["sent", "allClear", c.allClear],
+    ["sent", "outdated", c.outdated],
+    ["sent", "noAnswer", c.sent - c.used - c.known - c.allClear - c.outdated],
   ];
   const kept = edges.map(([a, b, v]) => [a, b, pos(v)] as const).filter(([, , v]) => v > 0);
   const keys: FlowKey[] = [];
@@ -222,8 +222,8 @@ const FLOW_COLUMN: Record<FlowKey, number> = {
   repeat: 4,
   used: 5,
   known: 5,
-  notNeeded: 5,
-  wrong: 5,
+  allClear: 5,
+  outdated: 5,
   noAnswer: 5,
 };
 
@@ -399,7 +399,7 @@ export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
   checked: ["notChecked", "skipped"],
   wrote: ["silent", "failed"],
   sent: ["repeat"],
-  verdict: ["used", "known", "notNeeded", "wrong"],
+  verdict: ["used", "known", "allClear", "outdated"],
 };
 export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
 
@@ -418,9 +418,9 @@ export function cycleOf(
   if (head === "repeat") return stop("sent", head, "warn");
   const verdict = note?.feedback?.verdict;
   if (verdict === "used") return stop("verdict", "used", "good");
-  if (verdict === "wrong") return stop("verdict", "wrong", "bad");
+  if (verdict === "outdated") return stop("verdict", "outdated", "bad");
   if (verdict === "known") return stop("verdict", "known", "done");
-  if (verdict === "not_needed") return stop("verdict", "notNeeded", "muted");
+  if (verdict === "all_clear") return stop("verdict", "allClear", "muted");
   return stop("sent", null, "done");
 }
 
@@ -452,13 +452,13 @@ export function workflowTotals(c: PipelineCounts): Array<{
     },
     {
       stage: "verdict",
-      count: pos(c.used + c.known + c.notNeeded + c.wrong),
+      count: pos(c.used + c.known + c.allClear + c.outdated),
       exits: [
         exit("used", c.used),
         exit("known", c.known),
-        exit("notNeeded", c.notNeeded),
-        exit("wrong", c.wrong),
-        exit("noAnswer", c.sent - c.used - c.known - c.notNeeded - c.wrong),
+        exit("allClear", c.allClear),
+        exit("outdated", c.outdated),
+        exit("noAnswer", c.sent - c.used - c.known - c.allClear - c.outdated),
       ],
     },
   ];

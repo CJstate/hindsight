@@ -1,4 +1,4 @@
-"""Hermes' conversation as a live Hindsight session (``POST .../sessions/{id}/events``).
+"""Hermes' conversation as a live Hindsight session (``POST .../sessions/{id}``).
 
 Hermes hands its memory provider the turn as OpenAI-style messages, which is the format the
 session API takes, so the messages go through as they are, each with an id the provider derives
@@ -64,7 +64,7 @@ class SessionOptions(BaseModel):
 class _AppendBody(BaseModel):
     # OpenAI-style messages, passed through as Hermes built them.
     messages: list[dict[str, Any]]
-    ack: int
+    acked_thought: int
     turn_end: bool | None = None
     session: SessionOptions | None = None
 
@@ -100,7 +100,9 @@ class SessionLink:
         options: SessionOptions,
         timeout: float = 10.0,
     ) -> None:
-        self._url = f"{api_url.rstrip('/')}/v1/default/banks/{quote(bank_id, safe='')}/sessions/{quote(session_id, safe='')}/events"
+        self._url = (
+            f"{api_url.rstrip('/')}/v1/default/banks/{quote(bank_id, safe='')}/sessions/{quote(session_id, safe='')}"
+        )
         self._api_key = api_key
         self._options: SessionOptions | None = options  # sent until the first append succeeds
         self._timeout = timeout
@@ -110,7 +112,9 @@ class SessionLink:
         self.supported = True
 
     def append(self, messages: list[dict[str, Any]] | None = None, *, turn_end: bool = False) -> AppendResult:
-        body = _AppendBody(messages=messages or [], ack=self._acked, turn_end=turn_end or None, session=self._options)
+        body = _AppendBody(
+            messages=messages or [], acked_thought=self._acked, turn_end=turn_end or None, session=self._options
+        )
         req = urllib.request.Request(self._url, data=body.model_dump_json(exclude_none=True).encode(), method="POST")
         req.add_header("Content-Type", "application/json")
         if self._api_key:

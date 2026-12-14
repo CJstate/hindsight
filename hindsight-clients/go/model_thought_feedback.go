@@ -21,7 +21,7 @@ var _ MappedNullable = &ThoughtFeedback{}
 
 // ThoughtFeedback What the agent said a thought did for its work, read from the line it writes about it.
 type ThoughtFeedback struct {
-	// used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
+	// used: it changed the work; known: right and on the work, but the agent already had it; all_clear: it does not apply, or only repeats what the agent did or said; outdated: its source does not say it, or it no longer holds
 	Verdict string `json:"verdict"`
 	// The agent's own words: what it did, or why not
 	Reason *string `json:"reason,omitempty"`

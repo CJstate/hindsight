@@ -167,7 +167,7 @@ class SessionAppendRequest(BaseModel):
         description="The assistant finished its turn after these messages: the turn is saved into memory "
         "(with `retain: turns`). Sent again with nothing new in between, it is the same turn end.",
     )
-    ack: int | None = Field(
+    acked_thought: int | None = Field(
         default=None,
         ge=0,
         description="The `seq` of the last thought this client delivered. The response carries the thoughts after "
@@ -188,7 +188,7 @@ class SessionThought(BaseModel):
     """A thought for the agent."""
 
     seq: int = Field(
-        description="Its position among the session's thoughts: acknowledge it by sending it back as `ack`."
+        description="Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`."
     )
     number: int = Field(
         description="Its number in the bank: what the agent is shown and names in its reply, and what "
@@ -199,7 +199,7 @@ class SessionThought(BaseModel):
 
 
 class SessionAppendResponse(BaseModel):
-    thoughts: list[SessionThought] = Field(description="Thoughts after `ack`, oldest first.")
+    thoughts: list[SessionThought] = Field(description="Thoughts after `acked_thought`, oldest first.")
     checking: bool = Field(description="A check is queued or running: another thought may still come.")
 
 
@@ -230,14 +230,14 @@ class SessionSummary(BaseModel):
     verdicts: dict[str, int] = Field(
         default_factory=dict,
         description="The agent's answer about each thought, counted once per thought, by verdict: `used` "
-        "(`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N — "
+        "(`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N — "
         "...; already had it / all clear / outdated: ...`).",
     )
     turn_count: int = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
-    saved_turns: int = Field(
+    saved_turn_count: int = Field(
         description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines)."
     )
-    unsaved_turns: int = Field(description="Turns after the last saved one, waiting for the next save.")
+    unsaved_turn_count: int = Field(description="Turns after the last saved one, waiting for the next save.")
     acked_thought: int = Field(description="The `seq` of the last thought the client delivered.")
     checking: bool
     created_at: datetime
@@ -248,10 +248,10 @@ class SessionSummary(BaseModel):
 class SessionTotals(BaseModel):
     """What every session the list matches (not only this page) adds up to."""
 
-    thoughts: int = Field(description="Thoughts sent to the agent.")
+    thought_count: int = Field(description="Thoughts sent to the agent.")
     verdicts: dict[str, int] = Field(
         default_factory=dict,
-        description="How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.",
+        description="How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`.",
     )
 
 
@@ -271,7 +271,7 @@ class SavedTurn(BaseModel):
     timestamp: str
 
 
-Verdict = Literal["used", "known", "not_needed", "wrong"]
+Verdict = Literal["used", "known", "all_clear", "outdated"]
 
 
 class ThoughtFeedback(BaseModel):
@@ -279,8 +279,8 @@ class ThoughtFeedback(BaseModel):
 
     verdict: Verdict = Field(
         description="used: it changed the work; known: right and on the work, but the agent already had "
-        "it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source "
-        "does not say it, or it is outdated"
+        "it; all_clear: it does not apply, or only repeats what the agent did or said; outdated: its source "
+        "does not say it, or it no longer holds"
     )
     reason: str = Field(default="", description="The agent's own words: what it did, or why not")
 
@@ -328,7 +328,7 @@ class ThoughtLog(BaseModel):
     source: SessionThoughtSource | None = None
     trace: ThoughtTrace | None = None
     created_at: datetime
-    handed_at: datetime | None = Field(default=None, description="When it first went back to the client.")
+    delivered_at: datetime | None = Field(default=None, description="When it first went back to the client.")
     # Set once the agent writes its line about the thought (see sessions.service.thought_feedback).
     feedback: ThoughtFeedback | None = None
 
@@ -356,7 +356,7 @@ class MomentRecord(BaseModel):
         default=None,
         description="Why a `repeat` was not sent: the same words, only memories an earlier thought used, a "
         "memory built only from this session's own turns, or the same claim, reworded, as a thought the agent "
-        "set aside or found wrong, or as one sent in the last 10 minutes.",
+        "set aside or called outdated, or as one sent in the last 10 minutes.",
     )
     repeat_of: int | None = Field(default=None, description="The number of the thought a `repeat` repeated.")
     thought: str | None = Field(default=None, description="What a `repeat` would have said: it is not in `thoughts`.")

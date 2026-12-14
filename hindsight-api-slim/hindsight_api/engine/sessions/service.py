@@ -2,7 +2,7 @@
 
 The protocol is plain request/response, so any server instance can take any request:
 
-- **append** (``POST .../sessions/{id}/events``): the client sends what happened since its last
+- **append** (``POST .../sessions/{id}``): the client sends what happened since its last
   append, each message with its own id. One transaction updates the session's row and stores the new
   messages (a retried one is found by its id and skipped) as turns, numbered by ``seq``, in the turn
   store (``turns.py``); with ``thoughts`` on they also go into the watcher's state. The response
@@ -172,8 +172,8 @@ def thought_feedback(text: str) -> dict[int, ThoughtFeedback]:
 
     Bound to the lines the agent is asked to write (coding-agents ``live.ts``): "**Thanks to
     Hindsight thought #N**, <what changed>" is used; "Hindsight thought #N — <what it said>; all
-    clear: <why>" is not needed, "...; already had it: <how>" is known, and "...; outdated: <why>" is
-    wrong (the older "no change:" and "wrong:" are read the same). Used wins within one message.
+    clear: <why>" is all clear, "...; already had it: <how>" is known, and "...; outdated: <why>" is
+    outdated (the older "no change:" and "wrong:" are read the same). Used wins within one message.
     """
     out: dict[int, ThoughtFeedback] = {}
     for line in text.splitlines():
@@ -187,12 +187,12 @@ def thought_feedback(text: str) -> dict[int, ThoughtFeedback]:
             no_change = _NO_CHANGE_RE.search(rest)
             known = _KNOWN_RE.search(rest)
             if wrong:
-                fb = ThoughtFeedback(verdict="wrong", reason=rest[wrong.end() :].strip()[:MAX_FEEDBACK_REASON])
+                fb = ThoughtFeedback(verdict="outdated", reason=rest[wrong.end() :].strip()[:MAX_FEEDBACK_REASON])
             elif known:
                 fb = ThoughtFeedback(verdict="known", reason=rest[known.end() :].strip()[:MAX_FEEDBACK_REASON])
             else:
                 why = rest[no_change.end() :] if no_change else rest
-                fb = ThoughtFeedback(verdict="not_needed", reason=why.strip(" ,—:*-")[:MAX_FEEDBACK_REASON])
+                fb = ThoughtFeedback(verdict="all_clear", reason=why.strip(" ,—:*-")[:MAX_FEEDBACK_REASON])
             for n in NOTE_NUMBER_RE.findall(next(g for g in m.groups() if g)):
                 if int(n) not in out:
                     out[int(n)] = fb
@@ -612,10 +612,10 @@ class SessionService:
         request_context: RequestContext,
     ) -> SessionAppendResponse:
         engine = self._engine
-        await self._authorize(bank_id, request_context, write=BankWriteOperation.APPEND_SESSION_EVENTS)
+        await self._authorize(bank_id, request_context, write=BankWriteOperation.APPEND_SESSION)
         opts = request.session
         if not request.messages and not request.turn_end and opts is None and request.state is None:
-            return await self._poll(bank_id, session_id, request.ack)
+            return await self._poll(bank_id, session_id, request.acked_thought)
         defaults = await self._defaults(bank_id, request_context)
 
         async def _write(conn: Any) -> _Appended:
@@ -705,16 +705,16 @@ class SessionService:
             self._apply_feedback(state, verdicts, judged, feedback)
             await _save_thoughts(conn, bank_id, session_id, judged)
             await self._inherit(conn, bank_id, session_id, settings, state)
-            acked = max(int(row["acked_thought"]), request.ack or 0)
+            acked = max(int(row["acked_thought"]), request.acked_thought or 0)
             # After the highest ack ever sent, not the one in this request: a client whose state
             # was wiped (a reboot clears the temp dir it lives in) sends 0 and was handed every
             # note of the session again (live, 2026-11-18). A lost response loses nothing: its
             # ack never reached the server, so the note is still after `acked`.
             waiting = await _thoughts(conn, bank_id, session_id, after=acked)
             out = _thoughts_after(waiting, acked)
-            handed = [n for n in waiting if n.handed_at is None]
+            handed = [n for n in waiting if n.delivered_at is None]
             for n in handed:
-                n.handed_at = at
+                n.delivered_at = at
             await _save_thoughts(conn, bank_id, session_id, handed)
             await conn.execute(
                 f"""
@@ -825,7 +825,7 @@ class SessionService:
                 continue
             if before is None:
                 state.set_aside = [*state.set_aside, note.number][-W.SET_ASIDE_KEPT :]
-            if fb.verdict == "wrong" and note.number not in state.found_wrong:
+            if fb.verdict == "outdated" and note.number not in state.found_wrong:
                 state.found_wrong = [*state.found_wrong, note.number][-W.SET_ASIDE_KEPT :]
 
     async def _inherit(
@@ -889,13 +889,13 @@ class SessionService:
                 return SessionAppendResponse(thoughts=[], checking=False)
             acked = max(int(row["acked_thought"]), ack or 0)  # the highest ack: see append
             notes = await _thoughts(conn, bank_id, session_id, after=acked)
-            if acked != int(row["acked_thought"]) or any(n.handed_at is None for n in notes):
+            if acked != int(row["acked_thought"]) or any(n.delivered_at is None for n in notes):
                 async with conn.transaction():
                     notes = await _thoughts(conn, bank_id, session_id, after=acked, lock=True)
-                    handed = [n for n in notes if n.handed_at is None]
+                    handed = [n for n in notes if n.delivered_at is None]
                     at = _now()
                     for n in handed:
-                        n.handed_at = at
+                        n.delivered_at = at
                     await _save_thoughts(conn, bank_id, session_id, handed)
                     await conn.execute(
                         f"""
@@ -1115,7 +1115,7 @@ class SessionService:
             spent_notes = [
                 n
                 for n in await _thoughts_numbered(conn, bank_id, list(state.set_aside), session_id)
-                if n.feedback is not None and n.feedback.verdict in ("wrong", "not_needed")
+                if n.feedback is not None and n.feedback.verdict in ("outdated", "all_clear")
             ]
             recent_notes = await _recent_thoughts(
                 conn, bank_id, session_id, datetime.now(timezone.utc) - timedelta(seconds=W.RECENT_REWORD_S)
@@ -1551,8 +1551,8 @@ class SessionService:
             thought_count=int(r["thought_count"]),
             verdicts=conn.parse_json(r["verdicts"]) or {},
             turn_count=int(r["last_seq"]),
-            saved_turns=int(r["saved_seq"]),
-            unsaved_turns=int(r["last_seq"]) - int(r["saved_seq"]),
+            saved_turn_count=int(r["saved_seq"]),
+            unsaved_turn_count=int(r["last_seq"]) - int(r["saved_seq"]),
             acked_thought=int(r["acked_thought"]),
             checking=settings.thoughts and _checking(conn.parse_json(r["pending"]) is not None, r["checking_since"]),
             created_at=r["created_at"],
@@ -1660,7 +1660,7 @@ class SessionService:
                 session_id,
             )
             summary = self._summary(conn, r)
-        if settings.document and summary.unsaved_turns:
+        if settings.document and summary.unsaved_turn_count:
             await self._queue_sync(bank_id, session_id, request_context)
         return summary
 
@@ -1716,7 +1716,7 @@ class SessionService:
             )
             total = int(agg["n"])
             totals = SessionTotals(
-                thoughts=int(agg["thoughts"]), verdicts={v: int(agg[v]) for v in VERDICTS if int(agg[v])}
+                thought_count=int(agg["thoughts"]), verdicts={v: int(agg[v]) for v in VERDICTS if int(agg[v])}
             )
             rows = await conn.fetch(
                 f"""

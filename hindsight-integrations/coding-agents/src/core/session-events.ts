@@ -1,6 +1,6 @@
 /**
  * A harness transcript line as the messages of a Hindsight session append (POST
- * .../sessions/{id}/events): the OpenAI chat format most agents keep, plus an id per message. What
+ * .../sessions/{id}): the OpenAI chat format most agents keep, plus an id per message. What
  * was said, the tools called, what they returned. Each id is derived from the transcript itself
  * (the line's uuid, or its byte offset), so a line sent twice — a retry, two hooks reading the same
  * tail — is stored once by the server.
@@ -72,13 +72,13 @@ export interface FileChange {
   removed: number;
 }
 
-/** The body of one append. `state` is the working tree's latest snapshot, `ack` the last note
+/** The body of one append. `state` is the working tree's latest snapshot, `acked_thought` the last note
  *  this client handed over. */
 export interface SessionAppend {
   messages: SessionMessage[];
   state?: { files?: FileChange[] };
   turn_end?: boolean;
-  ack: number;
+  acked_thought: number;
   session?: SessionOptions;
 }
 

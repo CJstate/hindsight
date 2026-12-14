@@ -57,7 +57,7 @@
         },
         {
           "type": "subtitle",
-          "text": "POST …/sessions/{id}/events"
+          "text": "POST …/sessions/{id}"
         }
       ],
       "width": 220

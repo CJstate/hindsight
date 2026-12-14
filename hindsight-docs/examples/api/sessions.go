@@ -44,7 +44,7 @@ func main() {
 	req := hindsight.NewSessionAppendRequest()
 	req.SetSession(*opts)
 	req.SetMessages([]hindsight.SessionMessage{*ask, *call, *result})
-	appended, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+	appended, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 		SessionAppendRequest(*req).Execute()
 	if err != nil {
 		log.Fatalf("append: %v", err)
@@ -53,12 +53,12 @@ func main() {
 	// [/docs:sessions-append]
 
 	// [docs:sessions-thoughts]
-	// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+	// Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
 	// the response carries the thoughts after it, so a thought is handed over until you confirm it.
 	delivered := int32(0)
 	poll := hindsight.NewSessionAppendRequest()
-	poll.SetAck(delivered)
-	polled, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+	poll.SetAckedThought(delivered)
+	polled, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 		SessionAppendRequest(*poll).Execute()
 	if err != nil {
 		log.Fatalf("poll: %v", err)
@@ -77,8 +77,8 @@ func main() {
 	turn := hindsight.NewSessionAppendRequest()
 	turn.SetMessages([]hindsight.SessionMessage{*reply})
 	turn.SetTurnEnd(true)
-	turn.SetAck(delivered)
-	if _, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+	turn.SetAckedThought(delivered)
+	if _, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 		SessionAppendRequest(*turn).Execute(); err != nil {
 		log.Fatalf("turn end: %v", err)
 	}
@@ -86,7 +86,7 @@ func main() {
 
 	// [docs:sessions-get]
 	// One session: its counts, what the agent is working on, and every thought with what the agent
-	// said it did with it (used, already had it, not needed, or wrong).
+	// said it did with it (used, already had it, all clear, or outdated).
 	s, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 	if err != nil {
 		log.Fatalf("get: %v", err)

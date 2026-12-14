@@ -7989,7 +7989,7 @@ def _register_routes(app: FastAPI):
             raise _internal_error(e, f"/v1/default/banks/{bank_id}/documents/{document_id}/chunks")
 
     @app.post(
-        "/v1/default/banks/{bank_id}/sessions/{session_id}/events",
+        "/v1/default/banks/{bank_id}/sessions/{session_id}",
         response_model=SessionAppendResponse,
         summary="Append to a live session",
         description=(
@@ -8000,14 +8000,14 @@ def _register_routes(app: FastAPI):
             "Each message is stored as a turn of the session, numbered by `seq`. "
             "With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked "
             "against memory in the background. The append never waits for it: a thought comes back with a "
-            "later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last "
+            "later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last "
             "thought this client delivered; the response carries the thoughts after it."
         ),
-        operation_id="append_session_events",
+        operation_id="append_session",
         tags=["Sessions"],
         dependencies=[Depends(_require_sessions)],
     )
-    async def api_append_session_events(
+    async def api_append_session(
         bank_id: str,
         session_id: str = FastAPIPath(min_length=1, max_length=256),
         request: SessionAppendRequest = Body(...),
@@ -8023,7 +8023,7 @@ def _register_routes(app: FastAPI):
         except (AuthenticationError, HTTPException):
             raise
         except Exception as e:
-            raise _internal_error(e, f"/v1/default/banks/{bank_id}/sessions/{session_id}/events")
+            raise _internal_error(e, f"/v1/default/banks/{bank_id}/sessions/{session_id}")
 
     @app.get(
         "/v1/default/banks/{bank_id}/sessions",
@@ -8083,8 +8083,8 @@ def _register_routes(app: FastAPI):
         bank_id: str,
         q: str = Query(min_length=1, max_length=2000, description="The words to find."),
         session_ids: list[str] | None = Query(default=None, description="Only these sessions."),
-        start: datetime | None = Query(default=None, alias="from", description="Only turns from this time on."),
-        end: datetime | None = Query(default=None, alias="to", description="Only turns before this time."),
+        start_date: datetime | None = Query(default=None, description="Only turns from this time on (inclusive)."),
+        end_date: datetime | None = Query(default=None, description="Only turns before this time."),
         role: Literal["user", "assistant"] | None = Query(
             default=None, description="Only what the user said, or only what the assistant said."
         ),
@@ -8096,7 +8096,7 @@ def _register_routes(app: FastAPI):
         try:
             return await app.state.memory.sessions.search(
                 bank_id,
-                TurnSearch(query=q, limit=limit, session_ids=session_ids, start=start, end=end, role=role),
+                TurnSearch(query=q, limit=limit, session_ids=session_ids, start=start_date, end=end_date, role=role),
                 request_context=request_context,
             )
         except OperationValidationError as e:

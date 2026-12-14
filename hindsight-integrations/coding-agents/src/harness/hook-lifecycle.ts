@@ -305,7 +305,7 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
       prompt: { event: "UserPromptSubmit", entry: "claude-hook.js", timeout: 30 },
       stop: { event: "Stop", entry: "claude-stop-hook.js", timeout: 60 },
     },
-    // The live session (autoInject: "live"; exits at once otherwise). Every tool, not only edits:
+    // The live session (autoInject: "thoughts"; exits at once otherwise). Every tool, not only edits:
     // a heads-up must reach the agent on its first read, before it has changed anything. The hook
     // returns in milliseconds; the sync runs detached (see core/live-entry.ts).
     additionalHooks: [

@@ -27,7 +27,7 @@ class SessionAppendResponse(BaseModel):
     """
     SessionAppendResponse
     """ # noqa: E501
-    thoughts: List[SessionThought] = Field(description="Thoughts after `ack`, oldest first.")
+    thoughts: List[SessionThought] = Field(description="Thoughts after `acked_thought`, oldest first.")
     checking: StrictBool = Field(description="A check is queued or running: another thought may still come.")
     __properties: ClassVar[List[str]] = ["thoughts", "checking"]
 

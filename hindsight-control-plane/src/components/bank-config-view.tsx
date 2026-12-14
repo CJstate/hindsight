@@ -305,7 +305,7 @@ function getMcpToolGroups(t: (key: string) => string): McpToolGroup[] {
     {
       key: "sessions",
       label: t("mcpGroupSessions"),
-      tools: ["sessions_list", "sessions_search", "sessions_read"],
+      tools: ["list_sessions", "search_sessions", "get_session"],
     },
   ];
 }
@@ -351,9 +351,9 @@ const MCP_ALL_TOOLS: string[] = [
   "create_page",
   "update_page_node",
   "delete_page_node",
-  "sessions_list",
-  "sessions_search",
-  "sessions_read",
+  "list_sessions",
+  "search_sessions",
+  "get_session",
 ];
 const ALL_TOOLS: string[] = MCP_ALL_TOOLS;
 // Mirrors MCP_SERVER_INSTRUCTIONS_MAX_CHARS in the API, which rejects anything longer.

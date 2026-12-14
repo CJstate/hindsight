@@ -37,7 +37,7 @@ type ThoughtLog struct {
 	Source NullableSessionThoughtSource `json:"source,omitempty"`
 	Trace NullableThoughtTrace `json:"trace,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
-	HandedAt NullableTime `json:"handed_at,omitempty"`
+	DeliveredAt NullableTime `json:"delivered_at,omitempty"`
 	Feedback NullableThoughtFeedback `json:"feedback,omitempty"`
 }
 
@@ -414,46 +414,46 @@ func (o *ThoughtLog) SetCreatedAt(v time.Time) {
 	o.CreatedAt = v
 }
 
-// GetHandedAt returns the HandedAt field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *ThoughtLog) GetHandedAt() time.Time {
-	if o == nil || IsNil(o.HandedAt.Get()) {
+// GetDeliveredAt returns the DeliveredAt field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ThoughtLog) GetDeliveredAt() time.Time {
+	if o == nil || IsNil(o.DeliveredAt.Get()) {
 		var ret time.Time
 		return ret
 	}
-	return *o.HandedAt.Get()
+	return *o.DeliveredAt.Get()
 }
 
-// GetHandedAtOk returns a tuple with the HandedAt field value if set, nil otherwise
+// GetDeliveredAtOk returns a tuple with the DeliveredAt field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *ThoughtLog) GetHandedAtOk() (*time.Time, bool) {
+func (o *ThoughtLog) GetDeliveredAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.HandedAt.Get(), o.HandedAt.IsSet()
+	return o.DeliveredAt.Get(), o.DeliveredAt.IsSet()
 }
 
-// HasHandedAt returns a boolean if a field has been set.
-func (o *ThoughtLog) HasHandedAt() bool {
-	if o != nil && o.HandedAt.IsSet() {
+// HasDeliveredAt returns a boolean if a field has been set.
+func (o *ThoughtLog) HasDeliveredAt() bool {
+	if o != nil && o.DeliveredAt.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetHandedAt gets a reference to the given NullableTime and assigns it to the HandedAt field.
-func (o *ThoughtLog) SetHandedAt(v time.Time) {
-	o.HandedAt.Set(&v)
+// SetDeliveredAt gets a reference to the given NullableTime and assigns it to the DeliveredAt field.
+func (o *ThoughtLog) SetDeliveredAt(v time.Time) {
+	o.DeliveredAt.Set(&v)
 }
-// SetHandedAtNil sets the value for HandedAt to be an explicit nil
-func (o *ThoughtLog) SetHandedAtNil() {
-	o.HandedAt.Set(nil)
+// SetDeliveredAtNil sets the value for DeliveredAt to be an explicit nil
+func (o *ThoughtLog) SetDeliveredAtNil() {
+	o.DeliveredAt.Set(nil)
 }
 
-// UnsetHandedAt ensures that no value is present for HandedAt, not even an explicit nil
-func (o *ThoughtLog) UnsetHandedAt() {
-	o.HandedAt.Unset()
+// UnsetDeliveredAt ensures that no value is present for DeliveredAt, not even an explicit nil
+func (o *ThoughtLog) UnsetDeliveredAt() {
+	o.DeliveredAt.Unset()
 }
 
 // GetFeedback returns the Feedback field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -529,8 +529,8 @@ func (o ThoughtLog) ToMap() (map[string]interface{}, error) {
 		toSerialize["trace"] = o.Trace.Get()
 	}
 	toSerialize["created_at"] = o.CreatedAt
-	if o.HandedAt.IsSet() {
-		toSerialize["handed_at"] = o.HandedAt.Get()
+	if o.DeliveredAt.IsSet() {
+		toSerialize["delivered_at"] = o.DeliveredAt.Get()
 	}
 	if o.Feedback.IsSet() {
 		toSerialize["feedback"] = o.Feedback.Get()

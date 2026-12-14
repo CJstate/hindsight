@@ -803,20 +803,20 @@ bank as a single markdown bundle. Use the HTTP endpoint
 
 ---
 
-### sessions_list
+### list_sessions
 
 List the bank's [sessions](./api/sessions) (conversations an agent streamed in), most recently active first.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `from_date` | string | No | Only sessions active from this time on (ISO 8601) |
-| `to_date` | string | No | Only sessions active before this time (ISO 8601) |
+| `start_date` | string | No | Only sessions active from this time on (ISO 8601) |
+| `end_date` | string | No | Only sessions active before this time (ISO 8601) |
 | `cursor` | string | No | The `next_cursor` of the previous page |
 | `limit` | integer | No | Maximum sessions, at most 50 (default: 50) |
 
 ---
 
-### sessions_search
+### search_sessions
 
 Search what was said in the bank's sessions: the turns whose words match, best first (BM25), each with the words around the match.
 
@@ -824,14 +824,14 @@ Search what was said in the bank's sessions: the turns whose words match, best f
 |-----------|------|----------|-------------|
 | `query` | string | Yes | The words to find |
 | `session_ids` | array | No | Only these sessions |
-| `from_date` | string | No | Only turns from this time on (ISO 8601) |
-| `to_date` | string | No | Only turns before this time (ISO 8601) |
+| `start_date` | string | No | Only turns from this time on (ISO 8601) |
+| `end_date` | string | No | Only turns before this time (ISO 8601) |
 | `role` | string | No | `user` or `assistant`: only what that side said |
 | `limit` | integer | No | Maximum hits, at most 25 (default: 25) |
 
 ---
 
-### sessions_read
+### get_session
 
 Read a session's turns in order, with each tool's output. One call carries at most 32768 characters of text: a long turn is cut and marked `truncated` (each turn keeps at least 256 characters). Read on from the last `seq` + 1 while `more` is true.
 

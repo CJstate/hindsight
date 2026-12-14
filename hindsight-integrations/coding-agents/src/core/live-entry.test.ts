@@ -37,7 +37,7 @@ describe("liveConfig: the per-repo override decides whether this session is live
     expect(
       await liveConfigWith({
         bankId: "b1",
-        autoInject: "live",
+        autoInject: "thoughts",
         banks: { b1: { autoInject: "reflect" } },
       })
     ).toBeNull();
@@ -47,14 +47,18 @@ describe("liveConfig: the per-repo override decides whether this session is live
     const got = await liveConfigWith({
       bankId: "b1",
       autoInject: "reflect",
-      banks: { b1: { autoInject: "live" } },
+      banks: { b1: { autoInject: "thoughts" } },
     });
-    expect(got?.cfg.autoInject).toBe("live");
+    expect(got?.cfg.autoInject).toBe("thoughts");
   });
 
   it("a disabled repo is not live", async () => {
     expect(
-      await liveConfigWith({ bankId: "b1", autoInject: "live", banks: { b1: { disabled: true } } })
+      await liveConfigWith({
+        bankId: "b1",
+        autoInject: "thoughts",
+        banks: { b1: { disabled: true } },
+      })
     ).toBeNull();
   });
 });

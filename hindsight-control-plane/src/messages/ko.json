@@ -2955,8 +2955,8 @@
       "sent": "에이전트에 보냄",
       "used": "사용됨",
       "known": "이미 알고 있음",
-      "notNeeded": "불필요",
-      "wrong": "틀림",
+      "allClear": "불필요",
+      "outdated": "틀림",
       "noAnswer": "아직 응답 없음",
       "notChecked": "검사 안 함",
       "looked": "메모리와 대조함",
@@ -2973,8 +2973,8 @@
       "sent": "다음 단계에서 에이전트에게 전달됨.",
       "used": "에이전트가 이 생각으로 작업이 바뀌었다고 했습니다.",
       "known": "맞고 작업과 관련 있지만, 에이전트가 이미 알고 있었습니다.",
-      "notNeeded": "에이전트가 이미 했거나 해당되지 않습니다.",
-      "wrong": "에이전트가 출처에 그런 말이 없거나 오래됐다고 했습니다.",
+      "allClear": "에이전트가 이미 했거나 해당되지 않습니다.",
+      "outdated": "에이전트가 출처에 그런 말이 없거나 오래됐다고 했습니다.",
       "noAnswer": "에이전트가 아직 아무 말도 하지 않았습니다.",
       "notChecked": "검사 전에 제외됨: 새 요청이 먼저 왔거나 턴이 끝남.",
       "looked": "reflect 한 번으로 메모리와 대조했습니다.",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {에이전트가 이것을 사용했습니다.} other {에이전트가 이것을 사용했습니다: {reason}.}}",
       "known": "{reason, select, none {에이전트가 이미 알고 있었습니다.} other {에이전트가 이미 알고 있었습니다: {reason}.}}",
-      "not_needed": "{reason, select, none {에이전트에게는 필요 없었습니다.} other {에이전트에게는 필요 없었습니다: {reason}.}}",
-      "wrong": "{reason, select, none {에이전트가 틀렸다고 했습니다.} other {에이전트가 틀렸다고 했습니다: {reason}.}}",
+      "all_clear": "{reason, select, none {에이전트에게는 필요 없었습니다.} other {에이전트에게는 필요 없었습니다: {reason}.}}",
+      "outdated": "{reason, select, none {에이전트가 틀렸다고 했습니다.} other {에이전트가 틀렸다고 했습니다: {reason}.}}",
       "none": "에이전트가 아직 답하지 않았습니다."
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "에이전트가 사용함",
       "known": "에이전트가 이미 알고 있었음",
-      "not_needed": "에이전트에게 필요 없었음",
-      "wrong": "에이전트가 틀렸다고 함"
+      "all_clear": "에이전트에게 필요 없었음",
+      "outdated": "에이전트가 틀렸다고 함"
     },
     "traceSearched": "기억 검색",
     "traceFound": "“{query}” → {count}개",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "사용 {count}",
       "known": "이미 앎 {count}",
-      "not_needed": "불필요 {count}",
-      "wrong": "틀림 {count}"
+      "all_clear": "불필요 {count}",
+      "outdated": "틀림 {count}"
     }
   }
 }

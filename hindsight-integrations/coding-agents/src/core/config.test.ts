@@ -326,14 +326,14 @@ describe("defaultBankConfig (#4725)", () => {
 });
 
 describe("banks.<bankId> overrides (per-repo opt-in/out, applied AFTER bank resolution)", () => {
-  it("an override's autoInject live falls back to reflect where the live session does not run", () => {
-    const banks = { b1: { autoInject: "live" as const } };
+  it("an override's autoInject thoughts falls back to reflect where the live session does not run", () => {
+    const banks = { b1: { autoInject: "thoughts" as const } };
     expect(
       applyBankConfig(resolveConfig({ harness: "cursor-cli", banks }), "b1").cfg.autoInject
     ).toBe("reflect");
     expect(
       applyBankConfig(resolveConfig({ harness: "claude-code", banks }), "b1").cfg.autoInject
-    ).toBe("live");
+    ).toBe("thoughts");
   });
 
   it("overrides behavioral fields for the matching bank only; others untouched", () => {
@@ -746,11 +746,15 @@ describe("pageScope (#6526)", () => {
   });
 });
 
-describe("autoInject live", () => {
+describe("autoInject thoughts", () => {
   it("is kept on Claude Code and Codex and falls back to reflect elsewhere", () => {
-    expect(resolveConfig({ autoInject: "live", harness: "claude-code" }).autoInject).toBe("live");
-    expect(resolveConfig({ autoInject: "live", harness: "codex" }).autoInject).toBe("live");
-    expect(resolveConfig({ autoInject: "live", harness: "cursor-cli" }).autoInject).toBe("reflect");
+    expect(resolveConfig({ autoInject: "thoughts", harness: "claude-code" }).autoInject).toBe(
+      "thoughts"
+    );
+    expect(resolveConfig({ autoInject: "thoughts", harness: "codex" }).autoInject).toBe("thoughts");
+    expect(resolveConfig({ autoInject: "thoughts", harness: "cursor-cli" }).autoInject).toBe(
+      "reflect"
+    );
   });
 
   it("is opt-in: reflect stays the default everywhere", () => {

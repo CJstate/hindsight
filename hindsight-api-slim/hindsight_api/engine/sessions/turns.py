@@ -33,7 +33,7 @@ from ..sql.postgresql import page_bm25_arm
 from .models import SessionSearchHit, SessionTurn
 
 _TURN = TypeAdapter(SessionTurn)
-# Words around a hit, as Hatchery's sessions_search shows them (~32 tokens).
+# Words around a hit, as Hatchery's search_sessions shows them (~32 tokens).
 _SNIPPET_WORDS = 32
 _SNIPPET_CHARS = 240
 # The most matches native search ranks, newest first (see PostgresTurnStore.search).

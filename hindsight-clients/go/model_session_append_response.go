@@ -21,7 +21,7 @@ var _ MappedNullable = &SessionAppendResponse{}
 
 // SessionAppendResponse struct for SessionAppendResponse
 type SessionAppendResponse struct {
-	// Thoughts after `ack`, oldest first.
+	// Thoughts after `acked_thought`, oldest first.
 	Thoughts []SessionThought `json:"thoughts"`
 	// A check is queued or running: another thought may still come.
 	Checking bool `json:"checking"`

@@ -2955,8 +2955,8 @@
       "sent": "Enviados ao agente",
       "used": "Usados",
       "known": "Já sabia",
-      "notNeeded": "Desnecessários",
-      "wrong": "Errados",
+      "allClear": "Desnecessários",
+      "outdated": "Errados",
       "noAnswer": "Sem resposta ainda",
       "notChecked": "Não verificados",
       "looked": "Verificado com a memória",
@@ -2973,8 +2973,8 @@
       "sent": "Chegou ao agente no passo seguinte.",
       "used": "O agente disse que o pensamento mudou seu trabalho.",
       "known": "Correto e relevante, mas o agente já sabia.",
-      "notNeeded": "O agente já tinha feito, ou não se aplica.",
-      "wrong": "O agente disse que a fonte não diz isso, ou está desatualizado.",
+      "allClear": "O agente já tinha feito, ou não se aplica.",
+      "outdated": "O agente disse que a fonte não diz isso, ou está desatualizado.",
       "noAnswer": "O agente ainda não disse nada sobre isso.",
       "notChecked": "Posto de lado antes de verificar: chegou primeiro um pedido novo, ou o turno acabou.",
       "looked": "Verificado com a memória numa chamada a reflect.",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {O agente usou.} other {O agente usou: {reason}.}}",
       "known": "{reason, select, none {O agente já sabia.} other {O agente já sabia: {reason}.}}",
-      "not_needed": "{reason, select, none {O agente não precisou.} other {O agente não precisou: {reason}.}}",
-      "wrong": "{reason, select, none {O agente disse que estava errado.} other {O agente disse que estava errado: {reason}.}}",
+      "all_clear": "{reason, select, none {O agente não precisou.} other {O agente não precisou: {reason}.}}",
+      "outdated": "{reason, select, none {O agente disse que estava errado.} other {O agente disse que estava errado: {reason}.}}",
       "none": "O agente ainda não respondeu."
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "O agente usou",
       "known": "O agente já sabia",
-      "not_needed": "O agente não precisou",
-      "wrong": "O agente disse que estava errado"
+      "all_clear": "O agente não precisou",
+      "outdated": "O agente disse que estava errado"
     },
     "traceSearched": "Buscou na memória",
     "traceFound": "“{query}” → {count} memórias",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "{count} usados",
       "known": "{count} já sabidos",
-      "not_needed": "{count} desnecessários",
-      "wrong": "{count} errados"
+      "all_clear": "{count} desnecessários",
+      "outdated": "{count} errados"
     }
   }
 }

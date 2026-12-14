@@ -22,7 +22,7 @@ const sessionId = `chat-${Math.random().toString(16).slice(2, 10)}`;
 // Send the messages since the last append, in the OpenAI chat format your agent likely
 // keeps already, each with your own id: sending one again (a retry after a lost response)
 // stores nothing twice. The first append creates the session.
-const { data: appended } = await sdk.appendSessionEvents({
+const { data: appended } = await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: {
@@ -42,13 +42,13 @@ console.log(appended.thoughts, appended.checking);
 // [/docs:sessions-append]
 
 // [docs:sessions-thoughts]
-// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
 // the response carries the thoughts after it, so a thought is handed over until you confirm it.
 let delivered = 0;
-const { data: polled } = await sdk.appendSessionEvents({
+const { data: polled } = await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
-    body: { ack: delivered },
+    body: { acked_thought: delivered },
 });
 for (const thought of polled.thoughts) {
     console.log(`#${thought.number} ${thought.text} (source: ${thought.source?.document_id ?? 'memory'})`);
@@ -59,20 +59,20 @@ for (const thought of polled.thoughts) {
 // [docs:sessions-turn-end]
 // The end of a turn saves the conversation into the session's document
 // (`session:<id>` unless you named one), where memories are extracted from it.
-await sdk.appendSessionEvents({
+await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: {
         messages: [{ id: '4', role: 'assistant', content: 'Fixed: half cents round down.' }],
         turn_end: true,
-        ack: delivered,
+        acked_thought: delivered,
     },
 });
 // [/docs:sessions-turn-end]
 
 // [docs:sessions-get]
 // One session: its counts, what the agent is working on, and every thought with what the agent
-// said it did with it (used, already had it, not needed, or wrong).
+// said it did with it (used, already had it, all clear, or outdated).
 const { data: s } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
@@ -114,7 +114,7 @@ for (const thought of detail.thoughts) {
 
 // [docs:sessions-search]
 // The turns of the bank's sessions whose words match, best first, with the words around each
-// match. Filter by session, by time (`from` / `to`) and by role.
+// match. Filter by session, by time (`start_date` / `end_date`) and by role.
 const { data: found } = await sdk.searchSessions({
     client: apiClient,
     path: { bank_id: 'my-bank' },

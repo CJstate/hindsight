@@ -21,7 +21,7 @@ var _ MappedNullable = &SessionThought{}
 
 // SessionThought A thought for the agent.
 type SessionThought struct {
-	// Its position among the session's thoughts: acknowledge it by sending it back as `ack`.
+	// Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`.
 	Seq int32 `json:"seq"`
 	// Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.
 	Number int32 `json:"number"`

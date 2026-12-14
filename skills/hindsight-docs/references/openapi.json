@@ -6839,14 +6839,14 @@
         }
       }
     },
-    "/v1/default/banks/{bank_id}/sessions/{session_id}/events": {
+    "/v1/default/banks/{bank_id}/sessions/{session_id}": {
       "post": {
         "tags": [
           "Sessions"
         ],
         "summary": "Append to a live session",
-        "description": "Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.\n\nSafe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.\n\nEach message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.",
-        "operationId": "append_session_events",
+        "description": "Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.\n\nSafe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.\n\nEach message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.",
+        "operationId": "append_session",
         "parameters": [
           {
             "name": "bank_id",
@@ -6902,6 +6902,214 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionAppendResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get a session",
+        "description": "The session's summary, the request the agent is working on, its latest moments, and its thoughts with what the agent made of each.",
+        "operationId": "get_session",
+        "parameters": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bank Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Change a session's flags",
+        "description": "Turn `document`, `thoughts`, `drop_saved_turns` or `index_tool_output` on or off. The flags left out stay as they are.",
+        "operationId": "update_session",
+        "parameters": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bank Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Delete a session",
+        "description": "Delete the session, with its moments, thoughts and turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.",
+        "operationId": "delete_session",
+        "parameters": [
+          {
+            "name": "bank_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bank Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResponse"
                 }
               }
             }
@@ -7109,7 +7317,7 @@
             "description": "Only these sessions."
           },
           {
-            "name": "from",
+            "name": "start_date",
             "in": "query",
             "required": false,
             "schema": {
@@ -7122,13 +7330,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Only turns from this time on.",
-              "title": "From"
+              "description": "Only turns from this time on (inclusive).",
+              "title": "Start Date"
             },
-            "description": "Only turns from this time on."
+            "description": "Only turns from this time on (inclusive)."
           },
           {
-            "name": "to",
+            "name": "end_date",
             "in": "query",
             "required": false,
             "schema": {
@@ -7142,7 +7350,7 @@
                 }
               ],
               "description": "Only turns before this time.",
-              "title": "To"
+              "title": "End Date"
             },
             "description": "Only turns before this time."
           },
@@ -7205,216 +7413,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionSearchResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/default/banks/{bank_id}/sessions/{session_id}": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Get a session",
-        "description": "The session's summary, the request the agent is working on, its latest moments, and its thoughts with what the agent made of each.",
-        "operationId": "get_session",
-        "parameters": [
-          {
-            "name": "bank_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Bank Id"
-            }
-          },
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Session Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Change a session's flags",
-        "description": "Turn `document`, `thoughts`, `drop_saved_turns` or `index_tool_output` on or off. The flags left out stay as they are.",
-        "operationId": "update_session",
-        "parameters": [
-          {
-            "name": "bank_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Bank Id"
-            }
-          },
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Session Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionSummary"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Delete a session",
-        "description": "Delete the session, with its moments, thoughts and turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.",
-        "operationId": "delete_session",
-        "parameters": [
-          {
-            "name": "bank_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Bank Id"
-            }
-          },
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Session Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteResponse"
                 }
               }
             }
@@ -22832,7 +22830,7 @@
               }
             ],
             "title": "Repeat Reason",
-            "description": "Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or found wrong, or as one sent in the last 10 minutes."
+            "description": "Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or called outdated, or as one sent in the last 10 minutes."
           },
           "repeat_of": {
             "anyOf": [
@@ -26016,7 +26014,7 @@
             "description": "The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.",
             "default": false
           },
-          "ack": {
+          "acked_thought": {
             "anyOf": [
               {
                 "type": "integer",
@@ -26026,7 +26024,7 @@
                 "type": "null"
               }
             ],
-            "title": "Ack",
+            "title": "Acked Thought",
             "description": "The `seq` of the last thought this client delivered. The response carries the thoughts after it. Omit it to get every thought the session has not had acknowledged."
           },
           "session": {
@@ -26051,7 +26049,7 @@
             },
             "type": "array",
             "title": "Thoughts",
-            "description": "Thoughts after `ack`, oldest first."
+            "description": "Thoughts after `acked_thought`, oldest first."
           },
           "checking": {
             "type": "boolean",
@@ -26101,21 +26099,21 @@
             },
             "type": "object",
             "title": "Verdicts",
-            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
           },
           "turn_count": {
             "type": "integer",
             "title": "Turn Count",
             "description": "Turns the session has stored, by `seq`: the last turn's `seq`."
           },
-          "saved_turns": {
+          "saved_turn_count": {
             "type": "integer",
-            "title": "Saved Turns",
+            "title": "Saved Turn Count",
             "description": "Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines)."
           },
-          "unsaved_turns": {
+          "unsaved_turn_count": {
             "type": "integer",
-            "title": "Unsaved Turns",
+            "title": "Unsaved Turn Count",
             "description": "Turns after the last saved one, waiting for the next save."
           },
           "acked_thought": {
@@ -26214,8 +26212,8 @@
           "checked_count",
           "thought_count",
           "turn_count",
-          "saved_turns",
-          "unsaved_turns",
+          "saved_turn_count",
+          "unsaved_turn_count",
           "acked_thought",
           "checking",
           "created_at",
@@ -26733,21 +26731,21 @@
             },
             "type": "object",
             "title": "Verdicts",
-            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_clear` and `outdated` (`Hindsight thought #N \u2014 ...; already had it / all clear / outdated: ...`)."
           },
           "turn_count": {
             "type": "integer",
             "title": "Turn Count",
             "description": "Turns the session has stored, by `seq`: the last turn's `seq`."
           },
-          "saved_turns": {
+          "saved_turn_count": {
             "type": "integer",
-            "title": "Saved Turns",
+            "title": "Saved Turn Count",
             "description": "Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines)."
           },
-          "unsaved_turns": {
+          "unsaved_turn_count": {
             "type": "integer",
-            "title": "Unsaved Turns",
+            "title": "Unsaved Turn Count",
             "description": "Turns after the last saved one, waiting for the next save."
           },
           "acked_thought": {
@@ -26792,8 +26790,8 @@
           "checked_count",
           "thought_count",
           "turn_count",
-          "saved_turns",
-          "unsaved_turns",
+          "saved_turn_count",
+          "unsaved_turn_count",
           "acked_thought",
           "checking",
           "created_at"
@@ -26805,7 +26803,7 @@
           "seq": {
             "type": "integer",
             "title": "Seq",
-            "description": "Its position among the session's thoughts: acknowledge it by sending it back as `ack`."
+            "description": "Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`."
           },
           "number": {
             "type": "integer",
@@ -26870,9 +26868,9 @@
       },
       "SessionTotals": {
         "properties": {
-          "thoughts": {
+          "thought_count": {
             "type": "integer",
-            "title": "Thoughts",
+            "title": "Thought Count",
             "description": "Thoughts sent to the agent."
           },
           "verdicts": {
@@ -26881,12 +26879,12 @@
             },
             "type": "object",
             "title": "Verdicts",
-            "description": "How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`."
+            "description": "How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`."
           }
         },
         "type": "object",
         "required": [
-          "thoughts"
+          "thought_count"
         ],
         "title": "SessionTotals",
         "description": "What every session the list matches (not only this page) adds up to."
@@ -27551,11 +27549,11 @@
             "enum": [
               "used",
               "known",
-              "not_needed",
-              "wrong"
+              "all_clear",
+              "outdated"
             ],
             "title": "Verdict",
-            "description": "used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated"
+            "description": "used: it changed the work; known: right and on the work, but the agent already had it; all_clear: it does not apply, or only repeats what the agent did or said; outdated: its source does not say it, or it no longer holds"
           },
           "reason": {
             "type": "string",
@@ -27654,7 +27652,7 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "handed_at": {
+          "delivered_at": {
             "anyOf": [
               {
                 "type": "string",
@@ -27664,7 +27662,7 @@
                 "type": "null"
               }
             ],
-            "title": "Handed At",
+            "title": "Delivered At",
             "description": "When it first went back to the client."
           },
           "feedback": {

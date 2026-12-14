@@ -22,8 +22,8 @@ var _ MappedNullable = &SessionTotals{}
 // SessionTotals What every session the list matches (not only this page) adds up to.
 type SessionTotals struct {
 	// Thoughts sent to the agent.
-	Thoughts int32 `json:"thoughts"`
-	// How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.
+	ThoughtCount int32 `json:"thought_count"`
+	// How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`.
 	Verdicts map[string]int32 `json:"verdicts,omitempty"`
 }
 
@@ -33,9 +33,9 @@ type _SessionTotals SessionTotals
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionTotals(thoughts int32) *SessionTotals {
+func NewSessionTotals(thoughtCount int32) *SessionTotals {
 	this := SessionTotals{}
-	this.Thoughts = thoughts
+	this.ThoughtCount = thoughtCount
 	return &this
 }
 
@@ -47,28 +47,28 @@ func NewSessionTotalsWithDefaults() *SessionTotals {
 	return &this
 }
 
-// GetThoughts returns the Thoughts field value
-func (o *SessionTotals) GetThoughts() int32 {
+// GetThoughtCount returns the ThoughtCount field value
+func (o *SessionTotals) GetThoughtCount() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.Thoughts
+	return o.ThoughtCount
 }
 
-// GetThoughtsOk returns a tuple with the Thoughts field value
+// GetThoughtCountOk returns a tuple with the ThoughtCount field value
 // and a boolean to check if the value has been set.
-func (o *SessionTotals) GetThoughtsOk() (*int32, bool) {
+func (o *SessionTotals) GetThoughtCountOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.Thoughts, true
+	return &o.ThoughtCount, true
 }
 
-// SetThoughts sets field value
-func (o *SessionTotals) SetThoughts(v int32) {
-	o.Thoughts = v
+// SetThoughtCount sets field value
+func (o *SessionTotals) SetThoughtCount(v int32) {
+	o.ThoughtCount = v
 }
 
 // GetVerdicts returns the Verdicts field value if set, zero value otherwise.
@@ -113,7 +113,7 @@ func (o SessionTotals) MarshalJSON() ([]byte, error) {
 
 func (o SessionTotals) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
-	toSerialize["thoughts"] = o.Thoughts
+	toSerialize["thought_count"] = o.ThoughtCount
 	if !IsNil(o.Verdicts) {
 		toSerialize["verdicts"] = o.Verdicts
 	}
@@ -125,7 +125,7 @@ func (o *SessionTotals) UnmarshalJSON(data []byte) (err error) {
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
 	requiredProperties := []string{
-		"thoughts",
+		"thought_count",
 	}
 
 	allProperties := make(map[string]interface{})

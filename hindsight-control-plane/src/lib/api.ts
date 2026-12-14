@@ -107,7 +107,7 @@ export interface SessionSettings {
   strategy?: string | null;
 }
 
-export type SessionVerdict = "used" | "known" | "not_needed" | "wrong";
+export type SessionVerdict = "used" | "known" | "all_clear" | "outdated";
 
 export interface SessionSummary {
   session_id: string;
@@ -123,9 +123,9 @@ export interface SessionSummary {
   /** The agent's answer about each thought, counted once per thought, by verdict. */
   verdicts: Partial<Record<SessionVerdict, number>>;
   /** Turns saved into its document so far. */
-  saved_turns: number;
+  saved_turn_count: number;
   /** Turns waiting for the next save. */
-  unsaved_turns: number;
+  unsaved_turn_count: number;
   /** The `seq` of the last thought the client delivered to the agent. */
   acked_thought: number;
   /** A live-session check is queued or running right now. */
@@ -151,7 +151,7 @@ export interface SessionThoughtLog {
   source: { document_id: string; quote: string; mentioned_at: string | null } | null;
   created_at: string;
   /** When the agent received it; null until then. */
-  handed_at: string | null;
+  delivered_at: string | null;
   feedback: { verdict: SessionVerdict; reason: string } | null;
   /** How the server made the thought, step by step. */
   trace?: SessionThoughtTrace | null;
@@ -281,8 +281,8 @@ export interface SessionDetail extends SessionSummary {
 
 /** What every session a list matches adds up to, not only the page. */
 export interface SessionTotals {
-  thoughts: number;
-  verdicts: Partial<Record<"used" | "known" | "not_needed" | "wrong", number>>;
+  thought_count: number;
+  verdicts: Partial<Record<"used" | "known" | "all_clear" | "outdated", number>>;
 }
 
 interface SessionListResponse {
@@ -1568,16 +1568,16 @@ export class ControlPlaneClient {
     q: string,
     options: {
       sessionIds?: string[];
-      from?: string;
-      to?: string;
+      start_date?: string;
+      end_date?: string;
       role?: "user" | "assistant";
       limit?: number;
     } = {}
   ) {
     const params = new URLSearchParams({ q });
     for (const id of options.sessionIds ?? []) params.append("session_ids", id);
-    if (options.from) params.set("from", options.from);
-    if (options.to) params.set("to", options.to);
+    if (options.start_date) params.set("start_date", options.start_date);
+    if (options.end_date) params.set("end_date", options.end_date);
     if (options.role) params.set("role", options.role);
     if (options.limit) params.set("limit", String(options.limit));
     return this.fetchApi<SessionSearchResponse>(bankApi(bankId, `/sessions/search?${params}`));

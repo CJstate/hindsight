@@ -408,7 +408,7 @@ export function SessionDetail({
             )}
           </div>
         </div>
-        {session.saved_turns > 0 && (
+        {session.saved_turn_count > 0 && (
           <Button
             variant="outline"
             size="sm"
@@ -581,7 +581,10 @@ function FlagsPanel({
               <p className="text-xs text-muted-foreground">{t(`flag.${key}.hint`)}</p>
               {flag === "document" && session.settings.document && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {t("savedTurns", { saved: session.saved_turns, unsaved: session.unsaved_turns })}
+                  {t("savedTurns", {
+                    saved: session.saved_turn_count,
+                    unsaved: session.unsaved_turn_count,
+                  })}
                   {untilSave !== null && ` · ${t("nextSave", { count: untilSave })}`}
                 </p>
               )}
@@ -784,8 +787,8 @@ function Pipeline({
     sent: t("flowHint.sent"),
     used: t("flowHint.used"),
     known: t("flowHint.known"),
-    notNeeded: t("flowHint.notNeeded"),
-    wrong: t("flowHint.wrong"),
+    allClear: t("flowHint.allClear"),
+    outdated: t("flowHint.outdated"),
     noAnswer: t("flowHint.noAnswer"),
   };
   const data = {
@@ -1007,8 +1010,8 @@ const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
 const NODE_VERDICT: Partial<Record<FlowKey, string | null>> = {
   used: "used",
   known: "known",
-  notNeeded: "not_needed",
-  wrong: "wrong",
+  allClear: "all_clear",
+  outdated: "outdated",
   noAnswer: null,
 };
 
@@ -1602,8 +1605,8 @@ function OutcomeIcon({ outcome }: { outcome: string }) {
 const VERDICT_STYLE = {
   used: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   known: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
-  not_needed: "bg-muted text-muted-foreground",
-  wrong: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  all_clear: "bg-muted text-muted-foreground",
+  outdated: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
 } as const;
 
 function verdictLabel(t: Translate, verdict: string | undefined) {
@@ -1611,9 +1614,9 @@ function verdictLabel(t: Translate, verdict: string | undefined) {
     ? t("noteUsed")
     : verdict === "known"
       ? t("noteKnown")
-      : verdict === "not_needed"
+      : verdict === "all_clear"
         ? t("noteNotNeeded")
-        : verdict === "wrong"
+        : verdict === "outdated"
           ? t("noteWrong")
           : t("noteNoAnswer");
 }
@@ -2097,7 +2100,7 @@ function MomentView({
     initialTab === "thought" && !wrote ? "moment" : initialTab
   );
   const win = useMomentTurns(sessionId, check.turn_seq, check.from_seq);
-  const ctx = momentContext(win?.turns ?? [], check.turn_seq, thought?.handed_at);
+  const ctx = momentContext(win?.turns ?? [], check.turn_seq, thought?.delivered_at);
   const sum = checkSummary(check);
   const head = outcomeHead(check.outcome);
   const repeated =
@@ -2306,8 +2309,8 @@ function Tracing({
   if (thought) {
     steps.push({
       label: t("flow.sent"),
-      state: thought.handed_at ? "done" : "next",
-      time: thought.handed_at ? timeOf(thought.handed_at, locale) : undefined,
+      state: thought.delivered_at ? "done" : "next",
+      time: thought.delivered_at ? timeOf(thought.delivered_at, locale) : undefined,
     });
     steps.push({
       label:

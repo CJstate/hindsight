@@ -121,9 +121,9 @@ _ALL_TOOLS: frozenset[str] = frozenset(
         "create_page",
         "update_page_node",
         "delete_page_node",
-        "sessions_list",
-        "sessions_search",
-        "sessions_read",
+        "list_sessions",
+        "search_sessions",
+        "get_session",
     }
 )
 
@@ -145,7 +145,7 @@ _KNOWLEDGE_TOOLS: frozenset[str] = frozenset(
 )
 _ALL_TOOLS = _ALL_TOOLS | _KNOWLEDGE_TOOLS
 # Live session tools, hidden and refused while live sessions are not launched (HINDSIGHT_API_ENABLE_SESSIONS).
-_SESSION_TOOLS: frozenset[str] = frozenset({"sessions_list", "sessions_search", "sessions_read"})
+_SESSION_TOOLS: frozenset[str] = frozenset({"list_sessions", "search_sessions", "get_session"})
 
 
 def _require_sessions() -> None:
@@ -663,9 +663,9 @@ def build_content_dict(
 # access), so openWorldHint=False throughout. readOnlyHint lets clients group and
 # auto-approve safe reads; destructiveHint flags tools that delete or clear memory.
 _READ_ONLY_TOOLS = {
-    "sessions_list",
-    "sessions_search",
-    "sessions_read",
+    "list_sessions",
+    "search_sessions",
+    "get_session",
     "recall",
     "reflect",
     "list_banks",
@@ -1046,9 +1046,9 @@ def _apply_bank_tool_filtering(mcp: FastMCP, memory: MemoryEngine, config: MCPTo
 # A deny-list, so a new write tool is audited without anyone remembering to add it.
 _UNAUDITED_MCP_TOOLS: frozenset[str] = frozenset(
     {
-        "sessions_list",
-        "sessions_search",
-        "sessions_read",
+        "list_sessions",
+        "search_sessions",
+        "get_session",
         "get_bank",
         "get_bank_stats",
         "get_document",
@@ -5673,7 +5673,7 @@ def _register_list_knowledge_tags(mcp: FastMCP, memory: MemoryEngine, config: MC
 _SESSIONS_LIST_MAX = 50
 _SESSIONS_SEARCH_MAX = 25
 _SESSIONS_READ_MAX = 60
-# A sessions_read answer carries at most this much turn text; each turn keeps at least
+# A get_session answer carries at most this much turn text; each turn keeps at least
 # _SESSIONS_READ_MIN_TURN of it, so a long tool output cannot crowd out the turns after it.
 _SESSIONS_READ_BUDGET = 32768
 _SESSIONS_READ_MIN_TURN = 256
@@ -5729,12 +5729,12 @@ def _clip_turn(turn: "SessionTurn", allowed: int) -> _ClippedTurn:
     return _ClippedTurn(turn=clipped, kept=kept, truncated=truncated)
 
 
-async def _sessions_list(
+async def _list_sessions(
     memory: MemoryEngine,
     config: MCPToolsConfig,
     bank: str,
-    from_date: str | None,
-    to_date: str | None,
+    start_date: str | None,
+    end_date: str | None,
     cursor: str | None,
     limit: int,
 ) -> dict[str, Any]:
@@ -5747,8 +5747,8 @@ async def _sessions_list(
         bank,
         limit=limit,
         offset=offset,
-        start=_aware("from_date", from_date),
-        end=_aware("to_date", to_date),
+        start=_aware("start_date", start_date),
+        end=_aware("end_date", end_date),
         request_context=_get_request_context(config),
     )
     following = offset + len(page.items)
@@ -5758,14 +5758,14 @@ async def _sessions_list(
     }
 
 
-async def _sessions_search(
+async def _search_sessions(
     memory: MemoryEngine,
     config: MCPToolsConfig,
     bank: str,
     query: str,
     session_ids: list[str] | None,
-    from_date: str | None,
-    to_date: str | None,
+    start_date: str | None,
+    end_date: str | None,
     role: Literal["user", "assistant"] | None,
     limit: int,
 ) -> dict[str, Any]:
@@ -5778,8 +5778,8 @@ async def _sessions_search(
             query=query,
             limit=max(1, min(limit, _SESSIONS_SEARCH_MAX)),
             session_ids=session_ids,
-            start=_aware("from_date", from_date),
-            end=_aware("to_date", to_date),
+            start=_aware("start_date", start_date),
+            end=_aware("end_date", end_date),
             role=role,
         ),
         request_context=_get_request_context(config),
@@ -5787,7 +5787,7 @@ async def _sessions_search(
     return found.model_dump(mode="json")
 
 
-async def _sessions_read(
+async def _get_session(
     memory: MemoryEngine,
     config: MCPToolsConfig,
     bank: str,
@@ -5823,20 +5823,20 @@ _SESSIONS_LIST_DOC = """
             List the bank's sessions (conversations an agent streamed in), most recently active first.
 
             Args:
-                from_date: Only sessions active from this time on (ISO 8601).
-                to_date: Only sessions active before this time (ISO 8601).
+                start_date: Only sessions active from this time on (ISO 8601).
+                end_date: Only sessions active before this time (ISO 8601).
                 cursor: The `next_cursor` of the previous page.
                 limit: Max sessions to return (default and max 50).
 """
 _SESSIONS_SEARCH_DOC = """
             Search what was said in the bank's sessions: the turns whose words match, best first, each with
-            the words around the match. Read the turns around a hit with sessions_read (its `seq`).
+            the words around the match. Read the turns around a hit with get_session (its `seq`).
 
             Args:
                 query: The words to find.
                 session_ids: Only these sessions.
-                from_date: Only turns from this time on (ISO 8601).
-                to_date: Only turns before this time (ISO 8601).
+                start_date: Only turns from this time on (ISO 8601).
+                end_date: Only turns before this time (ISO 8601).
                 role: "user" or "assistant": only what that side said.
                 limit: Max hits (default and max 25).
 """
@@ -5858,7 +5858,7 @@ _BANK_ID_DOC = """                bank_id: Optional bank (defaults to session ba
 def _register_session_tools(
     mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig, tools_to_register: set[str]
 ) -> None:
-    """sessions_list, sessions_search and sessions_read, each in the two shapes every tool has (see
+    """list_sessions, search_sessions and get_session, each in the two shapes every tool has (see
     _run_tool): with an explicit ``bank_id`` returning JSON text, and on the session bank returning a
     dict, with no ``bank_id`` to reach another bank through."""
 
@@ -5872,87 +5872,87 @@ def _register_session_tools(
         else:
             mcp.tool(name=name, annotations=_tool_annotations(name))(fn)
 
-    if "sessions_list" in tools_to_register:
+    if "list_sessions" in tools_to_register:
 
-        def list_call(from_date: str | None, to_date: str | None, cursor: str | None, limit: int):
-            return lambda bank: _sessions_list(memory, config, bank, from_date, to_date, cursor, limit)
+        def list_call(start_date: str | None, end_date: str | None, cursor: str | None, limit: int):
+            return lambda bank: _list_sessions(memory, config, bank, start_date, end_date, cursor, limit)
 
         if config.include_bank_id_param:
 
-            async def sessions_list(
-                from_date: str | None = None,
-                to_date: str | None = None,
+            async def list_sessions(
+                start_date: str | None = None,
+                end_date: str | None = None,
                 cursor: str | None = None,
                 limit: int = _SESSIONS_LIST_MAX,
                 bank_id: str | None = None,
             ) -> str:
-                return await run(bank_id, "listing sessions", list_call(from_date, to_date, cursor, limit))
+                return await run(bank_id, "listing sessions", list_call(start_date, end_date, cursor, limit))
 
-            register("sessions_list", _SESSIONS_LIST_DOC + _BANK_ID_DOC, sessions_list)
+            register("list_sessions", _SESSIONS_LIST_DOC + _BANK_ID_DOC, list_sessions)
         else:
 
-            async def sessions_list_here(
-                from_date: str | None = None,
-                to_date: str | None = None,
+            async def list_sessions_here(
+                start_date: str | None = None,
+                end_date: str | None = None,
                 cursor: str | None = None,
                 limit: int = _SESSIONS_LIST_MAX,
             ) -> dict:
-                return await run(None, "listing sessions", list_call(from_date, to_date, cursor, limit))
+                return await run(None, "listing sessions", list_call(start_date, end_date, cursor, limit))
 
-            register("sessions_list", _SESSIONS_LIST_DOC, sessions_list_here)
+            register("list_sessions", _SESSIONS_LIST_DOC, list_sessions_here)
 
-    if "sessions_search" in tools_to_register:
+    if "search_sessions" in tools_to_register:
 
         def search_call(
             query: str,
             session_ids: list[str] | None,
-            from_date: str | None,
-            to_date: str | None,
+            start_date: str | None,
+            end_date: str | None,
             role: Literal["user", "assistant"] | None,
             limit: int,
         ):
-            return lambda bank: _sessions_search(
-                memory, config, bank, query, session_ids, from_date, to_date, role, limit
+            return lambda bank: _search_sessions(
+                memory, config, bank, query, session_ids, start_date, end_date, role, limit
             )
 
         if config.include_bank_id_param:
 
-            async def sessions_search(
+            async def search_sessions(
                 query: str,
                 session_ids: list[str] | None = None,
-                from_date: str | None = None,
-                to_date: str | None = None,
+                start_date: str | None = None,
+                end_date: str | None = None,
                 role: Literal["user", "assistant"] | None = None,
                 limit: int = _SESSIONS_SEARCH_MAX,
                 bank_id: str | None = None,
             ) -> str:
-                call = search_call(query, session_ids, from_date, to_date, role, limit)
+                call = search_call(query, session_ids, start_date, end_date, role, limit)
                 return await run(bank_id, "searching sessions", call)
 
-            register("sessions_search", _SESSIONS_SEARCH_DOC + _BANK_ID_DOC, sessions_search)
+            register("search_sessions", _SESSIONS_SEARCH_DOC + _BANK_ID_DOC, search_sessions)
         else:
 
-            async def sessions_search_here(
+            async def search_sessions_here(
                 query: str,
                 session_ids: list[str] | None = None,
-                from_date: str | None = None,
-                to_date: str | None = None,
+                start_date: str | None = None,
+                end_date: str | None = None,
                 role: Literal["user", "assistant"] | None = None,
                 limit: int = _SESSIONS_SEARCH_MAX,
             ) -> dict:
-                call = search_call(query, session_ids, from_date, to_date, role, limit)
+                call = search_call(query, session_ids, start_date, end_date, role, limit)
                 return await run(None, "searching sessions", call)
 
-            register("sessions_search", _SESSIONS_SEARCH_DOC, sessions_search_here)
+            register("search_sessions", _SESSIONS_SEARCH_DOC, search_sessions_here)
 
-    if "sessions_read" in tools_to_register:
+    if "get_session" in tools_to_register:
 
         def read_call(session_id: str, from_seq: int, to_seq: int | None, limit: int):
-            return lambda bank: _sessions_read(memory, config, bank, session_id, from_seq, to_seq, limit)
+            return lambda bank: _get_session(memory, config, bank, session_id, from_seq, to_seq, limit)
 
         if config.include_bank_id_param:
 
-            async def sessions_read(
+            async def get_session(
                 session_id: str,
                 from_seq: int = 1,
                 to_seq: int | None = None,
@@ -5961,10 +5961,10 @@ def _register_session_tools(
             ) -> str:
                 return await run(bank_id, "reading a session", read_call(session_id, from_seq, to_seq, limit))
 
-            register("sessions_read", _SESSIONS_READ_DOC + _BANK_ID_DOC, sessions_read)
+            register("get_session", _SESSIONS_READ_DOC + _BANK_ID_DOC, get_session)
         else:
 
-            async def sessions_read_here(
+            async def get_session_here(
                 session_id: str,
                 from_seq: int = 1,
                 to_seq: int | None = None,
@@ -5972,4 +5972,4 @@ def _register_session_tools(
             ) -> dict:
                 return await run(None, "reading a session", read_call(session_id, from_seq, to_seq, limit))
 
-            register("sessions_read", _SESSIONS_READ_DOC, sessions_read_here)
+            register("get_session", _SESSIONS_READ_DOC, get_session_here)

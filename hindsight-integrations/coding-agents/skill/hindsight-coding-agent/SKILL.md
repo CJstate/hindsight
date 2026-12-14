@@ -20,7 +20,7 @@ diagnosing problems live in the `hindsight-coding-agent-setup` skill.
 - **Ingestion builds itself**: on first open, the bank is seeded from recent commit messages and a
   read-only codebase survey; every session start, a background engine tops it up (new commits, new
   conversations) and keeps 5 pages current. There is NO ingest command to run.
-- **Live session** (`autoInject: "live"`, Claude Code and Codex): nothing is injected up front; Hindsight
+- **Live session** (`autoInject: "thoughts"`, Claude Code and Codex): nothing is injected up front; Hindsight
   follows the session live and sends a short note only when memory records a decision the
   request or the work touches. Treat its notes as project requirements.
 - **Session synthesis** (the default): the first prompt of a session triggers one deep memory

@@ -49,7 +49,7 @@ class SessionsApi:
 
 
     @validate_call
-    async def append_session_events(
+    async def append_session(
         self,
         bank_id: StrictStr,
         session_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
@@ -70,7 +70,7 @@ class SessionsApi:
     ) -> SessionAppendResponse:
         """Append to a live session
 
-        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
 
         :param bank_id: (required)
         :type bank_id: str
@@ -102,7 +102,7 @@ class SessionsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._append_session_events_serialize(
+        _param = self._append_session_serialize(
             bank_id=bank_id,
             session_id=session_id,
             session_append_request=session_append_request,
@@ -129,7 +129,7 @@ class SessionsApi:
 
 
     @validate_call
-    async def append_session_events_with_http_info(
+    async def append_session_with_http_info(
         self,
         bank_id: StrictStr,
         session_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
@@ -150,7 +150,7 @@ class SessionsApi:
     ) -> ApiResponse[SessionAppendResponse]:
         """Append to a live session
 
-        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
 
         :param bank_id: (required)
         :type bank_id: str
@@ -182,7 +182,7 @@ class SessionsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._append_session_events_serialize(
+        _param = self._append_session_serialize(
             bank_id=bank_id,
             session_id=session_id,
             session_append_request=session_append_request,
@@ -209,7 +209,7 @@ class SessionsApi:
 
 
     @validate_call
-    async def append_session_events_without_preload_content(
+    async def append_session_without_preload_content(
         self,
         bank_id: StrictStr,
         session_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
@@ -230,7 +230,7 @@ class SessionsApi:
     ) -> RESTResponseType:
         """Append to a live session
 
-        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+        Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.  Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.  Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
 
         :param bank_id: (required)
         :type bank_id: str
@@ -262,7 +262,7 @@ class SessionsApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._append_session_events_serialize(
+        _param = self._append_session_serialize(
             bank_id=bank_id,
             session_id=session_id,
             session_append_request=session_append_request,
@@ -284,7 +284,7 @@ class SessionsApi:
         return response_data.response
 
 
-    def _append_session_events_serialize(
+    def _append_session_serialize(
         self,
         bank_id,
         session_id,
@@ -353,7 +353,7 @@ class SessionsApi:
 
         return self.api_client.param_serialize(
             method='POST',
-            resource_path='/v1/default/banks/{bank_id}/sessions/{session_id}/events',
+            resource_path='/v1/default/banks/{bank_id}/sessions/{session_id}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -1668,8 +1668,8 @@ class SessionsApi:
         bank_id: StrictStr,
         q: Annotated[str, Field(min_length=1, strict=True, max_length=2000, description="The words to find.")],
         session_ids: Annotated[Optional[List[StrictStr]], Field(description="Only these sessions.")] = None,
-        var_from: Annotated[Optional[datetime], Field(description="Only turns from this time on.")] = None,
-        to: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
+        start_date: Annotated[Optional[datetime], Field(description="Only turns from this time on (inclusive).")] = None,
+        end_date: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
         role: Annotated[Optional[StrictStr], Field(description="Only what the user said, or only what the assistant said.")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=1)]], Field(description="Max hits to return. Values above 100 are trimmed to 100.")] = None,
         authorization: Optional[StrictStr] = None,
@@ -1696,10 +1696,10 @@ class SessionsApi:
         :type q: str
         :param session_ids: Only these sessions.
         :type session_ids: List[str]
-        :param var_from: Only turns from this time on.
-        :type var_from: datetime
-        :param to: Only turns before this time.
-        :type to: datetime
+        :param start_date: Only turns from this time on (inclusive).
+        :type start_date: datetime
+        :param end_date: Only turns before this time.
+        :type end_date: datetime
         :param role: Only what the user said, or only what the assistant said.
         :type role: str
         :param limit: Max hits to return. Values above 100 are trimmed to 100.
@@ -1732,8 +1732,8 @@ class SessionsApi:
             bank_id=bank_id,
             q=q,
             session_ids=session_ids,
-            var_from=var_from,
-            to=to,
+            start_date=start_date,
+            end_date=end_date,
             role=role,
             limit=limit,
             authorization=authorization,
@@ -1764,8 +1764,8 @@ class SessionsApi:
         bank_id: StrictStr,
         q: Annotated[str, Field(min_length=1, strict=True, max_length=2000, description="The words to find.")],
         session_ids: Annotated[Optional[List[StrictStr]], Field(description="Only these sessions.")] = None,
-        var_from: Annotated[Optional[datetime], Field(description="Only turns from this time on.")] = None,
-        to: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
+        start_date: Annotated[Optional[datetime], Field(description="Only turns from this time on (inclusive).")] = None,
+        end_date: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
         role: Annotated[Optional[StrictStr], Field(description="Only what the user said, or only what the assistant said.")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=1)]], Field(description="Max hits to return. Values above 100 are trimmed to 100.")] = None,
         authorization: Optional[StrictStr] = None,
@@ -1792,10 +1792,10 @@ class SessionsApi:
         :type q: str
         :param session_ids: Only these sessions.
         :type session_ids: List[str]
-        :param var_from: Only turns from this time on.
-        :type var_from: datetime
-        :param to: Only turns before this time.
-        :type to: datetime
+        :param start_date: Only turns from this time on (inclusive).
+        :type start_date: datetime
+        :param end_date: Only turns before this time.
+        :type end_date: datetime
         :param role: Only what the user said, or only what the assistant said.
         :type role: str
         :param limit: Max hits to return. Values above 100 are trimmed to 100.
@@ -1828,8 +1828,8 @@ class SessionsApi:
             bank_id=bank_id,
             q=q,
             session_ids=session_ids,
-            var_from=var_from,
-            to=to,
+            start_date=start_date,
+            end_date=end_date,
             role=role,
             limit=limit,
             authorization=authorization,
@@ -1860,8 +1860,8 @@ class SessionsApi:
         bank_id: StrictStr,
         q: Annotated[str, Field(min_length=1, strict=True, max_length=2000, description="The words to find.")],
         session_ids: Annotated[Optional[List[StrictStr]], Field(description="Only these sessions.")] = None,
-        var_from: Annotated[Optional[datetime], Field(description="Only turns from this time on.")] = None,
-        to: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
+        start_date: Annotated[Optional[datetime], Field(description="Only turns from this time on (inclusive).")] = None,
+        end_date: Annotated[Optional[datetime], Field(description="Only turns before this time.")] = None,
         role: Annotated[Optional[StrictStr], Field(description="Only what the user said, or only what the assistant said.")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=1)]], Field(description="Max hits to return. Values above 100 are trimmed to 100.")] = None,
         authorization: Optional[StrictStr] = None,
@@ -1888,10 +1888,10 @@ class SessionsApi:
         :type q: str
         :param session_ids: Only these sessions.
         :type session_ids: List[str]
-        :param var_from: Only turns from this time on.
-        :type var_from: datetime
-        :param to: Only turns before this time.
-        :type to: datetime
+        :param start_date: Only turns from this time on (inclusive).
+        :type start_date: datetime
+        :param end_date: Only turns before this time.
+        :type end_date: datetime
         :param role: Only what the user said, or only what the assistant said.
         :type role: str
         :param limit: Max hits to return. Values above 100 are trimmed to 100.
@@ -1924,8 +1924,8 @@ class SessionsApi:
             bank_id=bank_id,
             q=q,
             session_ids=session_ids,
-            var_from=var_from,
-            to=to,
+            start_date=start_date,
+            end_date=end_date,
             role=role,
             limit=limit,
             authorization=authorization,
@@ -1951,8 +1951,8 @@ class SessionsApi:
         bank_id,
         q,
         session_ids,
-        var_from,
-        to,
+        start_date,
+        end_date,
         role,
         limit,
         authorization,
@@ -1989,31 +1989,31 @@ class SessionsApi:
             
             _query_params.append(('session_ids', session_ids))
             
-        if var_from is not None:
-            if isinstance(var_from, datetime):
+        if start_date is not None:
+            if isinstance(start_date, datetime):
                 _query_params.append(
                     (
-                        'from',
-                        var_from.strftime(
+                        'start_date',
+                        start_date.strftime(
                             self.api_client.configuration.datetime_format
                         )
                     )
                 )
             else:
-                _query_params.append(('from', var_from))
+                _query_params.append(('start_date', start_date))
             
-        if to is not None:
-            if isinstance(to, datetime):
+        if end_date is not None:
+            if isinstance(end_date, datetime):
                 _query_params.append(
                     (
-                        'to',
-                        to.strftime(
+                        'end_date',
+                        end_date.strftime(
                             self.api_client.configuration.datetime_format
                         )
                     )
                 )
             else:
-                _query_params.append(('to', to))
+                _query_params.append(('end_date', end_date))
             
         if role is not None:
             

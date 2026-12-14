@@ -191,7 +191,7 @@ describe("buildSessionStartContext", () => {
     const out = await buildSessionStartContext({
       cwd: "/repo/dir",
       bankId: "bank-1",
-      cfg: resolveConfig({ harness: "claude-code", autoInject: "live" }),
+      cfg: resolveConfig({ harness: "claude-code", autoInject: "thoughts" }),
       client: {
         listDocumentIds: async () => new Set<string>(["x"]),
         listPages,

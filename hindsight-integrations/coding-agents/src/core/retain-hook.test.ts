@@ -1297,7 +1297,7 @@ describe("runRetainHook with the live session on a session", () => {
 
   beforeEach(() => {
     vi.stubEnv("HINDSIGHT_DIAG_FILE", join(root, "diag.log"));
-    rawConfig = { autoInject: "live" };
+    rawConfig = { autoInject: "thoughts" };
     writeFileSync(
       file,
       JSON.stringify({ type: "user", message: { role: "user", content: "fix it" } })

@@ -68,7 +68,7 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
     reflect_loop(llm, answer=NOTE, query="parse_quantity")
     session = f"live-{uuid.uuid4().hex[:8]}"
 
-    r = await client.sessions.append_session_events(
+    r = await client.sessions.append_session(
         decided_bank,
         session,
         SessionAppendRequest(
@@ -81,13 +81,13 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
     s = await _session_once(client, decided_bank, session, lambda s: s.thoughts, "note")
     assert [(n.seq, n.trigger, n.text, n.turn_seq) for n in s.thoughts] == [(1, "request", NOTE, 1)]
     assert s.request == REQUEST and s.outcomes.get("thought") == 1
-    assert s.thoughts[0].handed_at is None and s.thoughts[0].feedback is None
+    assert s.thoughts[0].delivered_at is None and s.thoughts[0].feedback is None
 
     # Handed back on the next append, until acknowledged.
-    r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest())
+    r = await client.sessions.append_session(decided_bank, session, SessionAppendRequest())
     assert [n.text for n in r.thoughts] == [NOTE]
     note = r.thoughts[0]
-    r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest(ack=note.seq))
+    r = await client.sessions.append_session(decided_bank, session, SessionAppendRequest(acked_thought=note.seq))
     assert r.thoughts == []
 
     # The agent tells the user it used the note, naming it by number.
@@ -96,7 +96,7 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
     )
 
     # The same request again is not judged twice; the end of the turn saves the conversation.
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         decided_bank,
         session,
         SessionAppendRequest(
@@ -106,10 +106,12 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
             ],
             state=SessionState(files=[FileChange(path="pkg/quantity.py", added=3, removed=1)]),
             turn_end=True,
-            ack=note.seq,
+            acked_thought=note.seq,
         ),
     )
-    s = await _session_once(client, decided_bank, session, lambda s: s.saved_turns and not s.unsaved_turns, "save")
+    s = await _session_once(
+        client, decided_bank, session, lambda s: s.saved_turn_count and not s.unsaved_turn_count, "save"
+    )
     await settled(decided_bank)
     assert s.message_count == 2, "the retried message is stored once"
 
@@ -128,7 +130,7 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
     # its own words are kept as the note's verdict.
     assert s.verdicts == {"used": 1}
     [logged] = s.thoughts
-    assert logged.handed_at is not None
+    assert logged.delivered_at is not None
     assert logged.feedback.verdict == "used" and logged.feedback.reason == "I read K as binary."
     # The files the work changed, by name and size only.
     assert [(f.path, f.added, f.removed) for f in s.files] == [("pkg/quantity.py", 3, 1)]
@@ -158,7 +160,7 @@ async def test_saved_turns_are_dropped_from_the_log_and_kept_in_the_document(cli
     """drop_saved_turns: once the turn is saved into the session's document, its turns leave the log.
     Reading them gives nothing and search no longer finds them; the document still holds the words."""
     session = f"drop-{uuid.uuid4().hex[:8]}"
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         decided_bank,
         session,
         SessionAppendRequest(
@@ -170,9 +172,9 @@ async def test_saved_turns_are_dropped_from_the_log_and_kept_in_the_document(cli
             turn_end=True,
         ),
     )
-    s = await _session_once(client, decided_bank, session, lambda s: s.saved_turns == 2, "save")
+    s = await _session_once(client, decided_bank, session, lambda s: s.saved_turn_count == 2, "save")
     await settled(decided_bank)
-    assert (s.turn_count, s.saved_turns, s.unsaved_turns, s.settings.drop_saved_turns) == (2, 2, 0, True)
+    assert (s.turn_count, s.saved_turn_count, s.unsaved_turn_count, s.settings.drop_saved_turns) == (2, 2, 0, True)
 
     turns = await client.sessions.list_session_turns(decided_bank, session)
     assert turns.items == [] and not turns.more
@@ -185,7 +187,7 @@ async def test_saved_turns_are_dropped_from_the_log_and_kept_in_the_document(cli
     ]
 
     # The numbering goes on after the dropped turns.
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         decided_bank,
         session,
         SessionAppendRequest(messages=[SessionMessage.from_dict({"id": "3", "role": "user", "content": "Thanks."})]),
@@ -199,7 +201,7 @@ async def test_thoughts_without_a_document_check_the_bank_and_save_nothing(clien
     already has and sends its thought, and the conversation is never saved as a document."""
     reflect_loop(llm, answer=NOTE, query="parse_quantity")
     session = f"nodoc-{uuid.uuid4().hex[:8]}"
-    r = await client.sessions.append_session_events(
+    r = await client.sessions.append_session(
         decided_bank,
         session,
         SessionAppendRequest(
@@ -211,12 +213,12 @@ async def test_thoughts_without_a_document_check_the_bank_and_save_nothing(clien
     assert r.thoughts == []
     s = await _session_once(client, decided_bank, session, lambda s: s.thoughts, "note")
     assert [(n.trigger, n.text, n.turn_seq) for n in s.thoughts] == [("request", NOTE, 1)]
-    r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest())
+    r = await client.sessions.append_session(decided_bank, session, SessionAppendRequest())
     assert [n.text for n in r.thoughts] == [NOTE]
 
     await settled(decided_bank)
     s = await client.sessions.get_session(decided_bank, session)
-    assert (s.settings.document, s.settings.thoughts, s.turn_count, s.saved_turns, s.unsaved_turns) == (
+    assert (s.settings.document, s.settings.thoughts, s.turn_count, s.saved_turn_count, s.unsaved_turn_count) == (
         False,
         True,
         1,

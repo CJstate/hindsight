@@ -11,9 +11,9 @@ import type {
   AddBankBackgroundData,
   AddBankBackgroundErrors,
   AddBankBackgroundResponses,
-  AppendSessionEventsData,
-  AppendSessionEventsErrors,
-  AppendSessionEventsResponses,
+  AppendSessionData,
+  AppendSessionErrors,
+  AppendSessionResponses,
   AuditLogStatsData,
   AuditLogStatsErrors,
   AuditLogStatsResponses,
@@ -1657,57 +1657,6 @@ export const listDocumentChunks = <ThrowOnError extends boolean = false>(
   >({ url: "/v1/default/banks/{bank_id}/documents/{document_id}/chunks", ...options });
 
 /**
- * Append to a live session
- *
- * Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.
- *
- * Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
- *
- * Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
- */
-export const appendSessionEvents = <ThrowOnError extends boolean = false>(
-  options: Options<AppendSessionEventsData, ThrowOnError>
-) =>
-  (options.client ?? client).post<
-    AppendSessionEventsResponses,
-    AppendSessionEventsErrors,
-    ThrowOnError
-  >({
-    url: "/v1/default/banks/{bank_id}/sessions/{session_id}/events",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * List sessions
- *
- * The bank's sessions, most recently active first.
- */
-export const listSessions = <ThrowOnError extends boolean = false>(
-  options: Options<ListSessionsData, ThrowOnError>
-) =>
-  (options.client ?? client).get<ListSessionsResponses, ListSessionsErrors, ThrowOnError>({
-    url: "/v1/default/banks/{bank_id}/sessions",
-    ...options,
-  });
-
-/**
- * Search sessions
- *
- * The turns of the bank's sessions whose words match `q`, best first (BM25 on the server's text-search backend), each with the words around the match. Read the turns around a hit with `GET .../sessions/{session_id}/turns`. Text search only: no embeddings.
- */
-export const searchSessions = <ThrowOnError extends boolean = false>(
-  options: Options<SearchSessionsData, ThrowOnError>
-) =>
-  (options.client ?? client).get<SearchSessionsResponses, SearchSessionsErrors, ThrowOnError>({
-    url: "/v1/default/banks/{bank_id}/sessions/search",
-    ...options,
-  });
-
-/**
  * Delete a session
  *
  * Delete the session, with its moments, thoughts and turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.
@@ -1748,6 +1697,53 @@ export const updateSession = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Append to a live session
+ *
+ * Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.
+ *
+ * Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
+ *
+ * Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+ */
+export const appendSession = <ThrowOnError extends boolean = false>(
+  options: Options<AppendSessionData, ThrowOnError>
+) =>
+  (options.client ?? client).post<AppendSessionResponses, AppendSessionErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List sessions
+ *
+ * The bank's sessions, most recently active first.
+ */
+export const listSessions = <ThrowOnError extends boolean = false>(
+  options: Options<ListSessionsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<ListSessionsResponses, ListSessionsErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions",
+    ...options,
+  });
+
+/**
+ * Search sessions
+ *
+ * The turns of the bank's sessions whose words match `q`, best first (BM25 on the server's text-search backend), each with the words around the match. Read the turns around a hit with `GET .../sessions/{session_id}/turns`. Text search only: no embeddings.
+ */
+export const searchSessions = <ThrowOnError extends boolean = false>(
+  options: Options<SearchSessionsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<SearchSessionsResponses, SearchSessionsErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/search",
+    ...options,
   });
 
 /**

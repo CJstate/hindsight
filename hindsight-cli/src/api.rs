@@ -1048,8 +1048,8 @@ impl ApiClient {
         bank_id: &str,
         q: &str,
         session_ids: Option<&Vec<String>>,
-        from: Option<&chrono::DateTime<chrono::Utc>>,
-        to: Option<&chrono::DateTime<chrono::Utc>>,
+        start_date: Option<&chrono::DateTime<chrono::Utc>>,
+        end_date: Option<&chrono::DateTime<chrono::Utc>>,
         role: Option<types::SearchSessionsRole>,
         limit: u64,
     ) -> Result<types::SessionSearchResponse> {
@@ -1061,12 +1061,12 @@ impl ApiClient {
                 .client
                 .search_sessions(
                     bank_id,
-                    from,
+                    end_date,
                     std::num::NonZeroU64::new(limit),
                     &q,
                     role,
                     session_ids,
-                    to,
+                    start_date,
                     None,
                 )
                 .humanized()
@@ -1093,7 +1093,7 @@ impl ApiClient {
     }
 
     /// `body` is the request as JSON (events and options): the events come from the command line or a file.
-    pub fn append_session_events(
+    pub fn append_session(
         &self,
         bank_id: &str,
         session_id: &str,
@@ -1106,7 +1106,7 @@ impl ApiClient {
         self.runtime.block_on(async {
             let response = self
                 .client
-                .append_session_events(bank_id, &session, None, &request)
+                .append_session(bank_id, &session, None, &request)
                 .humanized()
                 .await?;
             Ok(response.into_inner())

@@ -735,7 +735,7 @@ async def _settle_checks(client: Hindsight, bank_id: str, session: str, notes: l
     """Poll the session until no check is running, collecting the notes it hands back."""
     deadline = time.monotonic() + timeout
     while True:
-        r = await client.sessions.append_session_events(bank_id, session, SessionAppendRequest())
+        r = await client.sessions.append_session(bank_id, session, SessionAppendRequest())
         notes += [n.text for n in r.thoughts if n.text not in notes]
         if not r.checking:
             return
@@ -747,7 +747,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
     """Open a live session with the request as its first prompt, then do the case's action; the notes
     of both checks (the heads-up, and the conflict check of the action)."""
     session = f"eval-{uuid.uuid4().hex[:8]}"
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         bank_id,
         session,
         SessionAppendRequest(
@@ -761,7 +761,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
         # Short remarks: each is a recent step, none long enough to be checked as a plan.
         work = [{"id": f"w{i}", "role": "assistant", "content": f"Looked at part {i}, fine."} for i in range(10)]
         work.append({"id": "f", "role": "user", "content": case.follow_up})
-        await client.sessions.append_session_events(
+        await client.sessions.append_session(
             bank_id, session, SessionAppendRequest.from_dict({"messages": work})
         )
         await _settle_checks(client, bank_id, session, notes, timeout)
@@ -772,7 +772,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
             "type": "function",
             "function": {"name": "Read", "arguments": json.dumps({"file_path": path})},
         }
-        await client.sessions.append_session_events(
+        await client.sessions.append_session(
             bank_id,
             session,
             SessionAppendRequest.from_dict(
@@ -789,7 +789,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
         "type": "function",
         "function": {"name": case.action.tool, "arguments": json.dumps(case.action.input)},
     }
-    await client.sessions.append_session_events(
+    await client.sessions.append_session(
         bank_id,
         session,
         SessionAppendRequest.from_dict(
@@ -808,7 +808,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
     await _settle_checks(client, bank_id, session, notes, timeout)
     for i, more in enumerate(case.then):
         call = {"id": f"t{i}", "type": "function", "function": {"name": more.tool, "arguments": json.dumps(more.input)}}
-        await client.sessions.append_session_events(
+        await client.sessions.append_session(
             bank_id,
             session,
             SessionAppendRequest.from_dict(

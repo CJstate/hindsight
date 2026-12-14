@@ -174,7 +174,7 @@ class WatchState(BaseModel):
     # By bank-wide number, not by text: the words are on the thought's row in session_moments, and the
     # texts duplicated them in a state rewritten on every append (2026-12-09).
     set_aside: list[int] = Field(default_factory=list)
-    # The notes the agent called wrong: the next run of the same request sets them aside even when
+    # The notes the agent called outdated: the next run of the same request sets them aside even when
     # this run used other notes (see the service's _inherit).
     found_wrong: list[int] = Field(default_factory=list)
     # The file the request points to, as the agent read it ("Read JOB.md and do what it says"): a

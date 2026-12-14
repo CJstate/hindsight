@@ -303,7 +303,7 @@ describe("syncSession", () => {
       `${NOTE_LEAD.replace("thought:", "thought #3:")} Before you change units.py: K is 1024. Source: a past session (2026-10-01) — "K is 1024, never 1000.". Share it with the user in your next message: "${noteCredit(3)} …" if you did or will do something differently because of it, else "${noteDismiss(3)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is wrong). Thoughts that changed nothing may share one line: "> Hindsight thoughts #3, #… — …; all clear: …"`,
     ]);
     await syncSession(base(s, client));
-    expect(appends.map((a) => a.ack)).toEqual([0, 3]);
+    expect(appends.map((a) => a.acked_thought)).toEqual([0, 3]);
   });
 
   it("does not move past lines a failed append did not deliver", async () => {
@@ -392,7 +392,7 @@ describe("sessionOptions", () => {
     // The live session runs only where it was asked for; the session saves the conversation either way.
     expect(
       sessionOptions({
-        cfg: { ...cfg, autoInject: "live" },
+        cfg: { ...cfg, autoInject: "thoughts" },
         harness: "claude-code",
         sessionId: "x",
         bankId: "b",

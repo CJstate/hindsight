@@ -528,7 +528,7 @@ class BankReadOperation(StrEnum):
 class BankWriteOperation(StrEnum):
     """Bank-scoped write operation names passed to validate_bank_write."""
 
-    APPEND_SESSION_EVENTS = "append_session_events"
+    APPEND_SESSION = "append_session"
     CANCEL_OPERATION = "cancel_operation"
     CLEAR_MENTAL_MODEL = "clear_mental_model"
     CLEAR_OBSERVATIONS = "clear_observations"

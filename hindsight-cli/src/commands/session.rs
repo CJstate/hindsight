@@ -75,7 +75,7 @@ pub fn list(
     Ok(())
 }
 
-/// The agent's answers about the thoughts, as `used 1, not_needed 2`, or `no answers yet`.
+/// The agent's answers about the thoughts, as `used 1, all_clear 2`, or `no answers yet`.
 fn verdicts(v: &Value) -> String {
     let parts: Vec<String> = v
         .as_object()
@@ -100,8 +100,8 @@ pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
         s["checked_count"],
         s["thought_count"],
         verdicts(&s["verdicts"]),
-        s["saved_turns"],
-        s["unsaved_turns"],
+        s["saved_turn_count"],
+        s["unsaved_turn_count"],
         if s["checking"].as_bool().unwrap_or(false) {
             " · checking"
         } else {
@@ -158,7 +158,7 @@ pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
                     format!("{v}: {}", clip(&reason, 120))
                 }
             }
-            None if n["handed_at"].is_string() => "delivered, no verdict yet".to_string(),
+            None if n["delivered_at"].is_string() => "delivered, no verdict yet".to_string(),
             None => "not delivered yet".to_string(),
         };
         out.push(format!(
@@ -292,8 +292,8 @@ pub fn turns(
 pub struct SearchArgs {
     pub query: String,
     pub sessions: Vec<String>,
-    pub from: Option<String>,
-    pub to: Option<String>,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
     pub role: Option<String>,
     pub limit: u64,
 }
@@ -324,14 +324,14 @@ pub fn search(
         .transpose()
         .context("--role must be user or assistant")?;
     let sessions = (!args.sessions.is_empty()).then_some(&args.sessions);
-    let from = time_of("from", &args.from)?;
-    let to = time_of("to", &args.to)?;
+    let start = time_of("start-date", &args.start_date)?;
+    let end = time_of("end-date", &args.end_date)?;
     let result = client.search_sessions(
         bank_id,
         &args.query,
         sessions,
-        from.as_ref(),
-        to.as_ref(),
+        start.as_ref(),
+        end.as_ref(),
         role,
         args.limit,
     )?;
@@ -442,20 +442,20 @@ pub fn append(
     session_id: &str,
     messages: MessageArgs,
     flags: SessionFlags,
-    ack: Option<u64>,
+    acked_thought: Option<u64>,
     output_format: OutputFormat,
 ) -> Result<()> {
     let mut body = json!({"messages": messages_of(&messages)?});
     if messages.turn_end {
         body["turn_end"] = json!(true);
     }
-    if let Some(a) = ack {
-        body["ack"] = json!(a);
+    if let Some(a) = acked_thought {
+        body["acked_thought"] = json!(a);
     }
     if let Some(opts) = flags.json() {
         body["session"] = opts;
     }
-    let result = client.append_session_events(bank_id, session_id, body)?;
+    let result = client.append_session(bank_id, session_id, body)?;
     if output_format != OutputFormat::Pretty {
         return output::print_output(&result, output_format);
     }
@@ -528,13 +528,13 @@ mod tests {
     fn a_session_shows_its_request_files_and_thoughts_with_verdicts() {
         let s = json!({
             "message_count": 4, "checked_count": 2, "thought_count": 2, "verdicts": {"used": 1},
-            "saved_turns": 3, "unsaved_turns": 1, "checking": false,
+            "saved_turn_count": 3, "unsaved_turn_count": 1, "checking": false,
             "request": "make K configurable",
             "files": [{"path": "a.py", "added": 3, "removed": 1}],
             "outcomes": {"thought": 2},
             "thoughts": [
                 {"seq": 1, "number": 7, "text": "K is 1024.", "trigger": "work",
-                 "handed_at": "2026-01-01T00:00:00Z",
+                 "delivered_at": "2026-01-01T00:00:00Z",
                  "feedback": {"verdict": "used", "reason": "kept 1024"},
                  "source": {"document_id": "doc-1", "quote": "We set K to 1024."}},
                 {"seq": 2, "number": 8, "text": "Run make test.", "trigger": "request"}

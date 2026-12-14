@@ -54,7 +54,7 @@ def _req(*steps: dict, ack: int | None = None, **session) -> SessionAppendReques
         messages=messages,
         state=state,
         turn_end=turn_end,
-        ack=ack,
+        acked_thought=ack,
         session=SessionOptions(**session) if session else None,
     )
 
@@ -151,7 +151,7 @@ def _fresh_config(monkeypatch):
 async def test_sessions_are_off_by_default_routes_answer_404_and_mcp_tools_refuse(memory, monkeypatch):
     from hindsight_api.api import create_app
     from hindsight_api.config import clear_config_cache
-    from hindsight_api.mcp_tools import _ToolError, _sessions_list
+    from hindsight_api.mcp_tools import _ToolError, _list_sessions
 
     monkeypatch.delenv("HINDSIGHT_API_ENABLE_SESSIONS")
     clear_config_cache()
@@ -161,7 +161,7 @@ async def test_sessions_are_off_by_default_routes_answer_404_and_mcp_tools_refus
         assert r.status_code == 404 and "not enabled" in r.json()["detail"]
         assert (await c.get("/v1/version")).json()["features"]["sessions"] is False
     with pytest.raises(_ToolError, match="not enabled"):
-        await _sessions_list(memory, None, _bank(), None, None, None, 10)
+        await _list_sessions(memory, None, _bank(), None, None, None, 10)
 
 
 def _record_retains(memory, monkeypatch) -> list[dict]:
@@ -231,7 +231,7 @@ async def test_append_takes_each_message_once_and_a_retry_stores_nothing_twice(m
         ("user", "next"),
     ]
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert summary.message_count == 3 and summary.unsaved_turns == 3 and summary.saved_turns == 0
+    assert summary.message_count == 3 and summary.unsaved_turn_count == 3 and summary.saved_turn_count == 0
     assert summary.turn_count == 3
     assert summary.document_id == "session:s1" and not summary.settings.thoughts and summary.settings.document
 
@@ -241,7 +241,7 @@ async def test_openai_style_messages_are_stored_as_typed_turns_and_a_turn_end_co
     as a JSON string, tool messages, extra keys it does not know about. Each is one turn, read back
     typed by its role; the tool's output is kept."""
     bank = _bank()
-    url = f"/v1/default/banks/{bank}/sessions/s1/events"
+    url = f"/v1/default/banks/{bank}/sessions/s1"
     body = {
         "messages": [
             {
@@ -371,7 +371,7 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     await s.append(bank, "s1", _req(*steps), request_context=request_context)
     await s.append(bank, "s1", _req(*steps), request_context=request_context)
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert summary.verdicts == {"used": 1, "not_needed": 1}
+    assert summary.verdicts == {"used": 1, "all_clear": 1}
 
     # One line naming two notes credits both; a note first called not needed, then used, counts as used.
     later = {
@@ -381,14 +381,14 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     }
     await s.append(bank, "s1", _req(later), request_context=request_context)
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert summary.verdicts == {"used": 2, "not_needed": 0}
+    assert summary.verdicts == {"used": 2, "all_clear": 0}
     assert [n.feedback.verdict for n in summary.thoughts if n.feedback] == ["used", "used"]
     # The list adds up every matched session, not only its page.
     page = await s.list(bank, limit=0, request_context=request_context)
-    assert page.items == [] and page.totals.thoughts == 2 and page.totals.verdicts == {"used": 2}
+    assert page.items == [] and page.totals.thought_count == 2 and page.totals.verdicts == {"used": 2}
 
 
-async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_not_needed(
+async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_all_clear(
     memory, request_context, monkeypatch
 ):
     """The coding-agents plugin has the agent name notes as Hindsight thoughts: those count the same."""
@@ -415,15 +415,15 @@ async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_n
     )
     await s.append(bank, "s1", _req({"id": "a", "role": "assistant", "text": reply}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.verdicts == {"used": 1, "not_needed": 1}
+    assert detail.verdicts == {"used": 1, "all_clear": 1}
     # The note it set aside is kept so later checks are told not to raise it again.
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
     assert state.set_aside == [unneeded]  # by number: the words are on the thought's row
-    assert state.found_wrong == []  # "no change" is not "wrong": a later conflict may still speak
+    assert state.found_wrong == []  # "no change" is not "outdated": a later conflict may still speak
     # Each note carries what the agent made of it, in the agent's own words.
     feedback = {n.number: n.feedback for n in detail.thoughts}
     assert (feedback[used].verdict, feedback[used].reason) == ("used", "I kept K at 1024.")
-    assert (feedback[unneeded].verdict, feedback[unneeded].reason) == ("not_needed", "no email here.")
+    assert (feedback[unneeded].verdict, feedback[unneeded].reason) == ("all_clear", "no email here.")
     # The turn keeps the reply as sent; the lines a save writes leave out the lines about notes.
     from hindsight_api.engine.sessions.service import _saved_lines
 
@@ -511,15 +511,15 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert calls[0]["fact_types"] == ["observation"] and calls[0]["exclude_mental_models"] is True
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.outcomes == {"thought": 1} and [(n.seq, n.trigger) for n in detail.thoughts] == [(1, "request")]
-    assert detail.thoughts[0].memory_ids == [m1] and detail.thoughts[0].handed_at is None
+    assert detail.thoughts[0].memory_ids == [m1] and detail.thoughts[0].delivered_at is None
 
     r = await s.append(bank, "s1", _req(), request_context=request_context)
     assert [n.seq for n in r.thoughts] == [1] and r.thoughts[0].text.startswith("Before you change")
-    handed = (await s.get(bank, "s1", request_context=request_context)).thoughts[0].handed_at
+    handed = (await s.get(bank, "s1", request_context=request_context)).thoughts[0].delivered_at
     assert handed is not None
     # Not acked yet: it comes back, as a lost response needs, and keeps its first hand-off time.
     assert [n.seq for n in (await s.append(bank, "s1", _req(), request_context=request_context)).thoughts] == [1]
-    assert (await s.get(bank, "s1", request_context=request_context)).thoughts[0].handed_at == handed
+    assert (await s.get(bank, "s1", request_context=request_context)).thoughts[0].delivered_at == handed
     assert (await s.append(bank, "s1", _req(ack=1), request_context=request_context)).thoughts == []
 
     await s.append(bank, "s1", _req(*_edit("1", "HALF_UP"), ack=1), request_context=request_context)
@@ -669,7 +669,7 @@ async def test_a_turn_end_saves_the_unsaved_turns_into_the_document(memory, requ
     assert item["document_id"] == "session:s1" and item["update_mode"] == "append"
     assert item["tags"] == ["team:a"] and item["metadata"]["repo"] == "x" and item["metadata"]["session_id"] == "s1"
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.saved_turns, summary.unsaved_turns) == (4, 0)
+    assert (summary.saved_turn_count, summary.unsaved_turn_count) == (4, 0)
     assert await _column(memory, bank, "s1", "save_plan") is None
     assert await _column(memory, bank, "s1", "turns_since_save") == 0
 
@@ -683,7 +683,7 @@ async def test_a_turn_end_saves_the_unsaved_turns_into_the_document(memory, requ
     assert len(submitted) == 2
     assert _lines(submitted[1]["contents"][0]) == [("user", "And what about the request timeout?")]
     assert submitted[1]["operation_id"] != submitted[0]["operation_id"]
-    assert (await s.get(bank, "s1", request_context=request_context)).saved_turns == 5
+    assert (await s.get(bank, "s1", request_context=request_context)).saved_turn_count == 5
 
 
 async def test_a_save_is_queued_only_every_n_turns(memory, request_context, monkeypatch):
@@ -764,7 +764,7 @@ async def test_a_save_that_died_after_submitting_resubmits_the_same_operation(me
     assert submitted[1]["lines"] == [("system", "REF-ID: session:s1"), ("user", "hello")]
     assert submitted[2]["operation_id"] != submitted[0]["operation_id"]
     assert submitted[2]["lines"] == [("user", "later")]
-    assert (await s.get(bank, "s1", request_context=request_context)).unsaved_turns == 0
+    assert (await s.get(bank, "s1", request_context=request_context)).unsaved_turn_count == 0
     # Nothing left: a save finds nothing to do.
     await save()
     assert len(submitted) == 3
@@ -858,7 +858,7 @@ async def test_sessions_are_bank_scoped_and_listed_newest_first(memory, request_
 async def test_http_routes(api_client):
     bank = _bank()
     r = await api_client.post(
-        f"/v1/default/banks/{bank}/sessions/s1/events",
+        f"/v1/default/banks/{bank}/sessions/s1",
         json={"messages": [{"id": "1", "role": "user", "content": "hi"}], "session": {"metadata": {"harness": "cli"}}},
     )
     assert r.status_code == 200 and r.json() == {"thoughts": [], "checking": False}
@@ -870,9 +870,9 @@ async def test_http_routes(api_client):
     assert (await api_client.get(sessions, params={"start_date": "not a date"})).status_code == 400
     detail = (await api_client.get(f"/v1/default/banks/{bank}/sessions/s1")).json()
     assert detail["metadata"] == {"harness": "cli"} and detail["message_count"] == 1
-    assert (detail["thoughts"], detail["outcomes"], detail["files"], detail["unsaved_turns"]) == ([], {}, [], 1)
+    assert (detail["thoughts"], detail["outcomes"], detail["files"], detail["unsaved_turn_count"]) == ([], {}, [], 1)
     assert (await api_client.get(f"/v1/default/banks/{bank}/sessions/nope")).status_code == 404
-    bad = await api_client.post(f"/v1/default/banks/{bank}/sessions/s1/events", json={"messages": [{"role": "user"}]})
+    bad = await api_client.post(f"/v1/default/banks/{bank}/sessions/s1", json={"messages": [{"role": "user"}]})
     assert bad.status_code == 422
 
 
@@ -1005,7 +1005,7 @@ async def test_every_session_endpoint_is_validated_and_a_tag_scoped_caller_is_re
     monkeypatch.setattr(memory, "submit_async_retain", no_retain)
     base = f"/v1/default/banks/{_bank()}/sessions"
     assert (
-        await api_client.post(f"{base}/s1/events", json={"messages": [{"id": "1", "role": "user", "content": "hi"}]})
+        await api_client.post(f"{base}/s1", json={"messages": [{"id": "1", "role": "user", "content": "hi"}]})
     ).status_code == 200
     assert (await api_client.get(base)).status_code == 200
     assert (await api_client.get(f"{base}/s1")).status_code == 200
@@ -1013,7 +1013,7 @@ async def test_every_session_endpoint_is_validated_and_a_tag_scoped_caller_is_re
     assert (await api_client.get(f"{base}/search", params={"q": "hi"})).status_code == 200
     assert (await api_client.patch(f"{base}/s1", json={"thoughts": True})).status_code == 200
     assert seen == [
-        "append_session_events",
+        "append_session",
         "list_sessions",
         "get_session",
         "get_session",
@@ -1022,9 +1022,7 @@ async def test_every_session_endpoint_is_validated_and_a_tag_scoped_caller_is_re
     ]
     # A caller confined to some tags would see the whole bank through the watcher's notes.
     validator.resolve_tag_scope = AsyncMock(return_value=[TagGroupLeaf(tags=["user:dan"], match="any_strict")])
-    refused = await api_client.post(
-        f"{base}/s1/events", json={"messages": [{"id": "2", "role": "user", "content": "x"}]}
-    )
+    refused = await api_client.post(f"{base}/s1", json={"messages": [{"id": "2", "role": "user", "content": "x"}]})
     assert refused.status_code == 403 and "tag-scoped caller" in refused.json()["detail"]
     assert (await api_client.get(f"{base}/s1")).status_code == 403
 
@@ -1191,32 +1189,32 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
         ("> 🧠 **Thanks to Hindsight thought #7**, I kept K at 1024.", "used", "I kept K at 1024."),
         (
             "> 🧠 Hindsight thought #7 — K is 1024; all clear: this change does not touch K.",
-            "not_needed",
+            "all_clear",
             "this change does not touch K.",
         ),
         (
             "> 🧠 Hindsight thought #7 — K is 1000; outdated: the commit it cites sets 1024.",
-            "wrong",
+            "outdated",
             "the commit it cites sets 1024.",
         ),
         # The line without the 🧠 (dropped 2026-12-14).
         (
             "> Hindsight thought #7 — K is 1024; all clear: this change does not touch K.",
-            "not_needed",
+            "all_clear",
             "this change does not touch K.",
         ),
         ("> **Thanks to Hindsight thought #7**, I kept K at 1024.", "used", "I kept K at 1024."),
-        ("- Hindsight thought #7 — K is 1024; all clear: done.", "not_needed", "done."),
-        ("> 1. Hindsight thought #7 — K is 1000; outdated: it is 1024.", "wrong", "it is 1024."),
+        ("- Hindsight thought #7 — K is 1024; all clear: done.", "all_clear", "done."),
+        ("> 1. Hindsight thought #7 — K is 1000; outdated: it is 1024.", "outdated", "it is 1024."),
         # The words asked before 2026-12-14, still written by agents in sessions started earlier.
         (
             "> 🧠 Hindsight thought #7 — K is 1024; no change: I already used 1024.",
-            "not_needed",
+            "all_clear",
             "I already used 1024.",
         ),
         (
             "> 🧠 Hindsight thought #7 — K is 1000; wrong: the commit it cites sets 1024.",
-            "wrong",
+            "outdated",
             "the commit it cites sets 1024.",
         ),
         (
@@ -1224,28 +1222,28 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
             "known",
             "the fix uses 1024 since the first edit.",
         ),
-        ("> 🧠 Hindsight thought #7 — K is 1024", "not_needed", "K is 1024"),
+        ("> 🧠 Hindsight thought #7 — K is 1024", "all_clear", "K is 1024"),
         # Thoughts that changed nothing share one line (plural), each read on its own.
         (
             "> 🧠 Hindsight thoughts #7, #9 — two ports notes; no change: other task.",
-            "not_needed",
+            "all_clear",
             "other task.",
         ),
         # The shape an agent wrote in beta: a colon, and a sentence before "No change:".
         (
             "> 🧠 Hindsight thought #7: K is 1024. No change: the fix already uses it.",
-            "not_needed",
+            "all_clear",
             "the fix already uses it.",
         ),
         # Live drift: no dash or colon, no quote mark, "said" and a capital "Wrong:" (2026-11-13).
         (
             "🧠 Hindsight thought #7 said K is 1000. Wrong: the commit it cites sets 1024.",
-            "wrong",
+            "outdated",
             "the commit it cites sets 1024.",
         ),
         (
             "🧠 Hindsight thought #7 said K is 1024. No change: I already used it.",
-            "not_needed",
+            "all_clear",
             "I already used it.",
         ),
     ],
@@ -1261,7 +1259,7 @@ def test_thoughts_that_changed_nothing_can_share_one_line():
     from hindsight_api.engine.sessions.service import thought_feedback
 
     fb = thought_feedback("> 🧠 Hindsight thoughts #7, #9 and #12 — ports and screenshots; no change: other task.")
-    assert sorted(fb) == [7, 9, 12] and {f.verdict for f in fb.values()} == {"not_needed"}
+    assert sorted(fb) == [7, 9, 12] and {f.verdict for f in fb.values()} == {"all_clear"}
 
 
 def test_a_thought_named_inside_a_sentence_is_not_a_verdict():
@@ -1294,7 +1292,7 @@ async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, re
     credit = f"> 🧠 **Thanks to Hindsight thought #{n.number}**, I kept K after all."
     await s.append(bank, "s1", _req({"id": "b", "role": "assistant", "text": credit}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.verdicts == {"used": 1, "wrong": 0} and detail.thoughts[0].feedback.verdict == "used"
+    assert detail.verdicts == {"used": 1, "outdated": 0} and detail.thoughts[0].feedback.verdict == "used"
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
     assert (state.found_wrong, state.set_aside) == ([], [])
 
@@ -1438,6 +1436,10 @@ async def test_search_finds_turns_by_their_words_with_hatchery_filters(memory, r
         "hits": [],
         "more": False,
     }
+    later = (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat()
+    search = f"/v1/default/banks/{bank}/sessions/search"
+    assert (await api_client.get(search, params={"q": "invoice rounding", "start_date": later})).json()["hits"] == []
+    assert len((await api_client.get(search, params={"q": "invoice rounding", "end_date": later})).json()["hits"]) == 4
 
 
 @pytest.mark.parametrize(
@@ -1505,7 +1507,7 @@ async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context,
     page = await s.read_turns(bank, "s1", request_context=request_context)
     assert [(t.seq, t.content) for t in page.items] == [(2, "after")]  # numbering goes on
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.turn_count, summary.saved_turns, summary.unsaved_turns) == (2, 1, 1)
+    assert (summary.turn_count, summary.saved_turn_count, summary.unsaved_turn_count) == (2, 1, 1)
 
 
 async def test_a_batch_resent_after_its_turns_were_saved_and_dropped_is_not_stored_again(
@@ -1615,33 +1617,33 @@ async def test_mcp_session_tools_list_search_and_read_within_hatchery_limits(mem
         MCPToolsConfig(
             bank_id_resolver=lambda: bank,
             include_bank_id_param=multi_bank,
-            tools={"sessions_list", "sessions_search", "sessions_read"},
+            tools={"list_sessions", "search_sessions", "get_session"},
         ),
     )
     tools = _get_mcp_tools(mcp)
-    assert set(tools) == {"sessions_list", "sessions_search", "sessions_read"}
-    assert ("bank_id" in tools["sessions_read"].parameters["properties"]) is multi_bank
+    assert set(tools) == {"list_sessions", "search_sessions", "get_session"}
+    assert ("bank_id" in tools["get_session"].parameters["properties"]) is multi_bank
 
     async def use_tool(name: str, **args) -> dict:
         result = await tools[name].fn(**args)
         return json.loads(result) if multi_bank else result
 
-    listed = await use_tool("sessions_list", limit=500)
+    listed = await use_tool("list_sessions", limit=500)
     assert [x["session_id"] for x in listed["sessions"]] == ["s1"] and listed["next_cursor"] is None
-    found = await use_tool("sessions_search", query="deploy warmup", role="assistant")
+    found = await use_tool("search_sessions", query="deploy warmup", role="assistant")
     assert [(h["session_id"], h["seq"]) for h in found["hits"]] == [("s1", 3)]
-    read = await use_tool("sessions_read", session_id="s1", limit=500)
+    read = await use_tool("get_session", session_id="s1", limit=500)
     assert [t["seq"] for t in read["turns"]] == [1, 2, 3] and not read["more"] and read["truncated"]
     # The long output is cut to the budget left; the turn after it still gets its minimum share.
     assert read["turns"][1]["truncated"] and len(read["turns"][1]["content"]) < 32768
     assert read["turns"][2]["content"] == "The deploy waits on the cache warmup."
-    assert "not found" in (await use_tool("sessions_read", session_id="nope"))["error"]
+    assert "not found" in (await use_tool("get_session", session_id="nope"))["error"]
     # A bad date or cursor is the caller's mistake, named in the error, never silently ignored.
-    bad_date = await use_tool("sessions_list", from_date="last tuesday")
-    assert bad_date["error"].startswith("from_date: Invalid timestamp format 'last tuesday'")
-    bad_end = await use_tool("sessions_search", query="deploy", to_date="2026-13-45")
-    assert bad_end["error"].startswith("to_date: Invalid timestamp format")
-    bad_cursor = await use_tool("sessions_list", cursor="page-2")
+    bad_date = await use_tool("list_sessions", start_date="last tuesday")
+    assert bad_date["error"].startswith("start_date: Invalid timestamp format 'last tuesday'")
+    bad_end = await use_tool("search_sessions", query="deploy", end_date="2026-13-45")
+    assert bad_end["error"].startswith("end_date: Invalid timestamp format")
+    bad_cursor = await use_tool("list_sessions", cursor="page-2")
     assert bad_cursor["error"] == "cursor: 'page-2' is not a cursor; pass the next_cursor of the previous page"
 
 
@@ -1735,7 +1737,7 @@ async def test_the_summary_counts_saved_and_waiting_turns_by_seq(memory, request
     await s.append(bank, "s1", _req(*turn), request_context=request_context)
     await s.append(bank, "s1", _req({"id": "3", "role": "user", "text": "more"}), request_context=request_context)
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.turn_count, summary.saved_turns, summary.unsaved_turns) == (3, 2, 1)
+    assert (summary.turn_count, summary.saved_turn_count, summary.unsaved_turn_count) == (3, 2, 1)
 
 
 async def test_a_turn_keeps_the_time_the_client_says_it_was_said(memory, request_context):
@@ -1812,7 +1814,7 @@ async def test_retention_removes_old_moments_and_saved_turns_never_an_unsaved_on
         bank, "s1", _req({"id": "2", "role": "user", "text": "and the footer"}), request_context=request_context
     )
     before = await s.get(bank, "s1", request_context=request_context)
-    assert (before.saved_turns, before.unsaved_turns) == (1, 1) and before.recent_moments
+    assert (before.saved_turn_count, before.unsaved_turn_count) == (1, 1) and before.recent_moments
     backend = await memory._get_backend()
     async with backend.acquire() as conn:
         await conn.execute("UPDATE session_turns SET created_at = now() - interval '30 days' WHERE bank_id = $1", bank)
@@ -1919,7 +1921,7 @@ async def test_a_sentence_the_agent_already_sees_is_not_the_quote(memory, reques
 
 
 async def test_a_session_cannot_be_named_search_since_that_path_is_the_search_route(memory, api_client):
-    url = f"/v1/default/banks/{_bank()}/sessions/search/events"
+    url = f"/v1/default/banks/{_bank()}/sessions/search"
     r = await api_client.post(url, json={"messages": [{"id": "a", "role": "user", "content": "hi"}]})
     assert r.status_code == 400 and "reserved" in r.json()["detail"]
 

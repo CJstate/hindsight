@@ -1195,11 +1195,11 @@ enum SessionCommands {
 
         /// Only turns from this time on (ISO 8601)
         #[arg(long)]
-        from: Option<String>,
+        start_date: Option<String>,
 
         /// Only turns before this time (ISO 8601)
         #[arg(long)]
-        to: Option<String>,
+        end_date: Option<String>,
 
         /// Only what this side said: user or assistant
         #[arg(long)]
@@ -1258,7 +1258,7 @@ enum SessionCommands {
 
         /// The seq of the last note you delivered: only notes after it come back
         #[arg(long)]
-        ack: Option<u64>,
+        acked_thought: Option<u64>,
     },
 
     /// Delete a session (the document it saved stays)
@@ -2550,8 +2550,8 @@ fn run() -> Result<()> {
                 bank_id,
                 query,
                 sessions,
-                from,
-                to,
+                start_date,
+                end_date,
                 role,
                 limit,
             } => commands::session::search(
@@ -2560,8 +2560,8 @@ fn run() -> Result<()> {
                 commands::session::SearchArgs {
                     query,
                     sessions,
-                    from,
-                    to,
+                    start_date,
+                    end_date,
                     role,
                     limit,
                 },
@@ -2582,7 +2582,7 @@ fn run() -> Result<()> {
                 tool_call_id,
                 turn_end,
                 flags,
-                ack,
+                acked_thought,
             } => commands::session::append(
                 &client,
                 &bank_id,
@@ -2596,7 +2596,7 @@ fn run() -> Result<()> {
                     turn_end,
                 },
                 flags,
-                ack,
+                acked_thought,
                 output_format,
             ),
             SessionCommands::Delete {

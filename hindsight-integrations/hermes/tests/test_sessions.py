@@ -32,7 +32,7 @@ def server():
                 self.send_response(state.status)
                 self.end_headers()
                 return
-            out = {"thoughts": [n for n in state.notes if n["seq"] > body.get("ack", 0)], "checking": False}
+            out = {"thoughts": [n for n in state.notes if n["seq"] > body.get("acked_thought", 0)], "checking": False}
             data = json.dumps(out).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
@@ -73,7 +73,7 @@ def test_a_turn_streams_as_openai_messages_and_is_not_retained_twice(provider, s
     instance.shutdown()
 
     start, turn = server.bodies
-    assert start["path"] == "/v1/default/banks/team/sessions/session-1/events"
+    assert start["path"] == "/v1/default/banks/team/sessions/session-1"
     assert start["session"]["metadata"]["harness"] == "hermes" and start["session"]["thoughts"] is True
     assert start["session"]["document"] is True  # auto_retain on: the session saves the turns
     assert start["messages"] == [{"id": "t1:0", "role": "user", "content": "Fix the rounding"}]
@@ -104,7 +104,7 @@ def test_notes_are_injected_before_the_next_turn_and_acknowledged_once(provider,
     assert "Note #2848: Half cents round down." in block
     # Delivered: the next request acknowledges it, and it is not injected again.
     assert instance.prefetch("next") == ""
-    assert server.bodies[-1]["ack"] == 7
+    assert server.bodies[-1]["acked_thought"] == 7
 
 
 def test_a_server_without_sessions_falls_back_to_the_per_turn_retain(provider, server):
@@ -149,7 +149,7 @@ def test_tool_calls_stream_mid_turn_and_notes_ride_on_the_result_without_waiting
     turn = server.bodies[-1]
     # The calls sent live are not sent again; the text around them is.
     assert [m["id"] for m in turn["messages"]] == ["t1:0", "t1:1", "t1:5"]
-    assert "tool_calls" not in turn["messages"][1] and turn["ack"] == 3
+    assert "tool_calls" not in turn["messages"][1] and turn["acked_thought"] == 3
 
 
 def test_with_auto_retain_off_the_session_only_checks(provider, server):

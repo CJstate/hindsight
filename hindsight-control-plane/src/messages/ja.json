@@ -2955,8 +2955,8 @@
       "sent": "エージェントに送信",
       "used": "使用",
       "known": "既に把握",
-      "notNeeded": "不要",
-      "wrong": "誤り",
+      "allClear": "不要",
+      "outdated": "誤り",
       "noAnswer": "未回答",
       "notChecked": "未チェック",
       "looked": "メモリと照合",
@@ -2973,8 +2973,8 @@
       "sent": "次のステップでエージェントに届きました。",
       "used": "エージェントはこの考えで作業が変わったと言った。",
       "known": "正しく作業に関係するが、エージェントは既に把握していた。",
-      "notNeeded": "エージェントはすでに対応済み、または当てはまらない。",
-      "wrong": "エージェントは出典にそう書いていない、または古いと言った。",
+      "allClear": "エージェントはすでに対応済み、または当てはまらない。",
+      "outdated": "エージェントは出典にそう書いていない、または古いと言った。",
       "noAnswer": "エージェントはまだ何も言っていない。",
       "notChecked": "チェック前に保留：新しいリクエストが先に来たか、ターンが終わりました。",
       "looked": "reflect を 1 回呼んでメモリと照合しました。",
@@ -3034,8 +3034,8 @@
     "sumVerdict": {
       "used": "{reason, select, none {エージェントはこれを使いました。} other {エージェントはこれを使いました：{reason}。}}",
       "known": "{reason, select, none {エージェントは既に把握していました。} other {エージェントは既に把握していました: {reason}。}}",
-      "not_needed": "{reason, select, none {エージェントには不要でした。} other {エージェントには不要でした：{reason}。}}",
-      "wrong": "{reason, select, none {エージェントは誤りだと言いました。} other {エージェントは誤りだと言いました：{reason}。}}",
+      "all_clear": "{reason, select, none {エージェントには不要でした。} other {エージェントには不要でした：{reason}。}}",
+      "outdated": "{reason, select, none {エージェントは誤りだと言いました。} other {エージェントは誤りだと言いました：{reason}。}}",
       "none": "エージェントはまだ回答していません。"
     },
     "sumCheck": {
@@ -3147,8 +3147,8 @@
     "verdictName": {
       "used": "エージェントが使用",
       "known": "エージェントは既に把握",
-      "not_needed": "エージェントには不要",
-      "wrong": "エージェントは誤りと判断"
+      "all_clear": "エージェントには不要",
+      "outdated": "エージェントは誤りと判断"
     },
     "traceSearched": "記憶を検索",
     "traceFound": "「{query}」→ {count} 件",
@@ -3159,8 +3159,8 @@
     "rowVerdict": {
       "used": "使用 {count}",
       "known": "既知 {count}",
-      "not_needed": "不要 {count}",
-      "wrong": "誤り {count}"
+      "all_clear": "不要 {count}",
+      "outdated": "誤り {count}"
     }
   }
 }

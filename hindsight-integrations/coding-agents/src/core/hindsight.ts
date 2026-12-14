@@ -1063,7 +1063,7 @@ export class HindsightClient {
   ): Promise<AppendResult> {
     const r = await this.req(
       "POST",
-      this.bankUrl(`/sessions/${encodeURIComponent(sessionId)}/events`),
+      this.bankUrl(`/sessions/${encodeURIComponent(sessionId)}`),
       body,
       [405],
       timeoutMs

@@ -26,9 +26,9 @@ class SessionTotals(BaseModel):
     """
     What every session the list matches (not only this page) adds up to.
     """ # noqa: E501
-    thoughts: StrictInt = Field(description="Thoughts sent to the agent.")
-    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.")
-    __properties: ClassVar[List[str]] = ["thoughts", "verdicts"]
+    thought_count: StrictInt = Field(description="Thoughts sent to the agent.")
+    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`.")
+    __properties: ClassVar[List[str]] = ["thought_count", "verdicts"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -81,7 +81,7 @@ class SessionTotals(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "thoughts": obj.get("thoughts"),
+            "thought_count": obj.get("thought_count"),
             "verdicts": obj.get("verdicts")
         })
         return _obj

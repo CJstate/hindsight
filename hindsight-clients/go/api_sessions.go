@@ -25,7 +25,7 @@ import (
 // SessionsAPIService SessionsAPI service
 type SessionsAPIService service
 
-type ApiAppendSessionEventsRequest struct {
+type ApiAppendSessionRequest struct {
 	ctx context.Context
 	ApiService *SessionsAPIService
 	bankId string
@@ -34,36 +34,36 @@ type ApiAppendSessionEventsRequest struct {
 	authorization *string
 }
 
-func (r ApiAppendSessionEventsRequest) SessionAppendRequest(sessionAppendRequest SessionAppendRequest) ApiAppendSessionEventsRequest {
+func (r ApiAppendSessionRequest) SessionAppendRequest(sessionAppendRequest SessionAppendRequest) ApiAppendSessionRequest {
 	r.sessionAppendRequest = &sessionAppendRequest
 	return r
 }
 
-func (r ApiAppendSessionEventsRequest) Authorization(authorization string) ApiAppendSessionEventsRequest {
+func (r ApiAppendSessionRequest) Authorization(authorization string) ApiAppendSessionRequest {
 	r.authorization = &authorization
 	return r
 }
 
-func (r ApiAppendSessionEventsRequest) Execute() (*SessionAppendResponse, *http.Response, error) {
-	return r.ApiService.AppendSessionEventsExecute(r)
+func (r ApiAppendSessionRequest) Execute() (*SessionAppendResponse, *http.Response, error) {
+	return r.ApiService.AppendSessionExecute(r)
 }
 
 /*
-AppendSessionEvents Append to a live session
+AppendSession Append to a live session
 
 Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.
 
 Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
 
-Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
+Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `acked_thought` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param bankId
  @param sessionId
- @return ApiAppendSessionEventsRequest
+ @return ApiAppendSessionRequest
 */
-func (a *SessionsAPIService) AppendSessionEvents(ctx context.Context, bankId string, sessionId string) ApiAppendSessionEventsRequest {
-	return ApiAppendSessionEventsRequest{
+func (a *SessionsAPIService) AppendSession(ctx context.Context, bankId string, sessionId string) ApiAppendSessionRequest {
+	return ApiAppendSessionRequest{
 		ApiService: a,
 		ctx: ctx,
 		bankId: bankId,
@@ -73,7 +73,7 @@ func (a *SessionsAPIService) AppendSessionEvents(ctx context.Context, bankId str
 
 // Execute executes the request
 //  @return SessionAppendResponse
-func (a *SessionsAPIService) AppendSessionEventsExecute(r ApiAppendSessionEventsRequest) (*SessionAppendResponse, *http.Response, error) {
+func (a *SessionsAPIService) AppendSessionExecute(r ApiAppendSessionRequest) (*SessionAppendResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod   = http.MethodPost
 		localVarPostBody     interface{}
@@ -81,12 +81,12 @@ func (a *SessionsAPIService) AppendSessionEventsExecute(r ApiAppendSessionEvents
 		localVarReturnValue  *SessionAppendResponse
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "SessionsAPIService.AppendSessionEvents")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "SessionsAPIService.AppendSession")
 	if err != nil {
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/v1/default/banks/{bank_id}/sessions/{session_id}/events"
+	localVarPath := localBasePath + "/v1/default/banks/{bank_id}/sessions/{session_id}"
 	localVarPath = strings.Replace(localVarPath, "{"+"bank_id"+"}", url.PathEscape(parameterValueToString(r.bankId, "bankId")), -1)
 	localVarPath = strings.Replace(localVarPath, "{"+"session_id"+"}", url.PathEscape(parameterValueToString(r.sessionId, "sessionId")), -1)
 
@@ -769,8 +769,8 @@ type ApiSearchSessionsRequest struct {
 	bankId string
 	q *string
 	sessionIds *[]string
-	from *time.Time
-	to *time.Time
+	startDate *time.Time
+	endDate *time.Time
 	role *string
 	limit *int32
 	authorization *string
@@ -788,15 +788,15 @@ func (r ApiSearchSessionsRequest) SessionIds(sessionIds []string) ApiSearchSessi
 	return r
 }
 
-// Only turns from this time on.
-func (r ApiSearchSessionsRequest) From(from time.Time) ApiSearchSessionsRequest {
-	r.from = &from
+// Only turns from this time on (inclusive).
+func (r ApiSearchSessionsRequest) StartDate(startDate time.Time) ApiSearchSessionsRequest {
+	r.startDate = &startDate
 	return r
 }
 
 // Only turns before this time.
-func (r ApiSearchSessionsRequest) To(to time.Time) ApiSearchSessionsRequest {
-	r.to = &to
+func (r ApiSearchSessionsRequest) EndDate(endDate time.Time) ApiSearchSessionsRequest {
+	r.endDate = &endDate
 	return r
 }
 
@@ -881,11 +881,11 @@ func (a *SessionsAPIService) SearchSessionsExecute(r ApiSearchSessionsRequest) (
 			parameterAddToHeaderOrQuery(localVarQueryParams, "session_ids", t, "form", "multi")
 		}
 	}
-	if r.from != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "from", r.from, "form", "")
+	if r.startDate != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "start_date", r.startDate, "form", "")
 	}
-	if r.to != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "to", r.to, "form", "")
+	if r.endDate != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "end_date", r.endDate, "form", "")
 	}
 	if r.role != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "role", r.role, "form", "")

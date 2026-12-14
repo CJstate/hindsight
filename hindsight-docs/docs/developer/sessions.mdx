@@ -152,7 +152,7 @@ Postgres table, `session_turns`, one row per message:
 Reading is by `seq`: a check or a note carries the `seq` of the turn that made its moment, so the
 turns around it show what was happening. Search ranks the bank's turns by BM25, filtered by session,
 time and role, and returns the words around each match. Agents reach the same through the
-[MCP server](./mcp-server): `sessions_list`, `sessions_search`, `sessions_read`.
+[MCP server](./mcp-server): `list_sessions`, `search_sessions`, `get_session`.
 
 ## What the session row stores
 
@@ -216,4 +216,4 @@ It does not help a one-shot question in a fresh conversation: there is no work t
 at the start, and let the session catch what only shows up later.
 
 Today the coding-agents integration uses sessions on Claude Code and Codex; thoughts are opt-in with
-`autoInject: "live"`.
+`autoInject: "thoughts"`.

@@ -44,7 +44,7 @@ Make sure you've completed the [Quick Start](./quickstart.md) to install the cli
 
 Your client does one thing: after something happens, it sends the new messages.
 
-- **Append.** `POST /v1/default/banks/{bank_id}/sessions/{session_id}/events` with the messages since
+- **Append.** `POST /v1/default/banks/{bank_id}/sessions/{session_id}` with the messages since
   your last append. The first append creates the session. Each message is stored as a **turn**,
   numbered by `seq` (1, 2, 3, ...) in the session, tool outputs included. The response comes back in
   milliseconds and carries any thoughts waiting for you.
@@ -71,7 +71,7 @@ call is safe to repeat:
 
 - Each message carries **your own id**, unique in the session. An append that is retried after a lost
   response stores nothing twice.
-- **Thoughts are delivered until you acknowledge them.** Send `ack` = the `seq` of the last thought
+- **Thoughts are delivered until you acknowledge them.** Send `acked_thought` = the `seq` of the last thought
   you handed to your agent; the response carries only the thoughts after it.
 - Checks and saves are queued jobs. A server that dies in the middle of one leaves it to the next
   worker, and a save that is retried writes the same turns once.
@@ -84,7 +84,7 @@ call is safe to repeat:
 # Send the messages since the last append, in the OpenAI chat format your agent likely
 # keeps already, each with your own id: sending one again (a retry after a lost response)
 # stores nothing twice. The first append creates the session.
-r = await client.sessions.append_session_events(
+r = await client.sessions.append_session(
     "my-bank",
     session_id,
     SessionAppendRequest.from_dict({
@@ -108,7 +108,7 @@ print(r.thoughts, r.checking)
 // Send the messages since the last append, in the OpenAI chat format your agent likely
 // keeps already, each with your own id: sending one again (a retry after a lost response)
 // stores nothing twice. The first append creates the session.
-const { data: appended } = await sdk.appendSessionEvents({
+const { data: appended } = await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: {
@@ -162,7 +162,7 @@ result.SetContent(text("updated"))
 req := hindsight.NewSessionAppendRequest()
 req.SetSession(*opts)
 req.SetMessages([]hindsight.SessionMessage{*ask, *call, *result})
-appended, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+appended, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 	SessionAppendRequest(*req).Execute()
 if err != nil {
 	log.Fatalf("append: %v", err)
@@ -217,11 +217,11 @@ carry options update what they set. The four flags can also be changed later
 ### Python
 
 ```python
-# Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+# Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
 # the response carries the thoughts after it, so a thought is handed over until you confirm it.
 delivered = 0
-r = await client.sessions.append_session_events(
-    "my-bank", session_id, SessionAppendRequest(ack=delivered)
+r = await client.sessions.append_session(
+    "my-bank", session_id, SessionAppendRequest(acked_thought=delivered)
 )
 for thought in r.thoughts:
     source = thought.source.document_id if thought.source else "memory"
@@ -232,13 +232,13 @@ for thought in r.thoughts:
 ### Node.js
 
 ```javascript
-// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
 // the response carries the thoughts after it, so a thought is handed over until you confirm it.
 let delivered = 0;
-const { data: polled } = await sdk.appendSessionEvents({
+const { data: polled } = await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
-    body: { ack: delivered },
+    body: { acked_thought: delivered },
 });
 for (const thought of polled.thoughts) {
     console.log(`#${thought.number} ${thought.text} (source: ${thought.source?.document_id ?? 'memory'})`);
@@ -249,19 +249,19 @@ for (const thought of polled.thoughts) {
 ### CLI
 
 ```bash
-# With no message, an append just fetches the thoughts after --ack (the seq of the last thought you delivered).
-hindsight session append my-bank "$SESSION_ID" --ack 0
+# With no message, an append just fetches the thoughts after --acked-thought (the seq of the last thought you delivered).
+hindsight session append my-bank "$SESSION_ID" --acked-thought 0
 ```
 
 ### Go
 
 ```go
-// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// Thoughts come back with every append. `acked_thought` is the seq of the last thought you delivered:
 // the response carries the thoughts after it, so a thought is handed over until you confirm it.
 delivered := int32(0)
 poll := hindsight.NewSessionAppendRequest()
-poll.SetAck(delivered)
-polled, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+poll.SetAckedThought(delivered)
+polled, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 	SessionAppendRequest(*poll).Execute()
 if err != nil {
 	log.Fatalf("poll: %v", err)
@@ -272,8 +272,8 @@ for _, thought := range polled.Thoughts {
 }
 ```
 
-Every append answers with just two fields: `thoughts` (the thoughts after your `ack`) and `checking`.
-A thought has its `seq` (its position among the session's thoughts: send it back as `ack` once
+Every append answers with just two fields: `thoughts` (the thoughts after your `acked_thought`) and `checking`.
+A thought has its `seq` (its position among the session's thoughts: send it back as `acked_thought` once
 delivered), its `number` (its number in the bank: what your agent is shown and names), its `text`, and
 its `source`: the document it comes from and the sentence of that memory's source text closest to the
 thought (`quote`), so your agent can check it. What caused a thought and the memories it used are on
@@ -293,7 +293,7 @@ agent already had, `...; all clear: <why>` for one that does not apply (memory c
 found nothing to change), and `...; outdated: <why>` when it is false or out of date. The older
 `no change:` and `wrong:` are read the same way. Hindsight reads these lines in the agent's messages as they stream in,
 records each thought's verdict and reason, and counts each thought once under its latest verdict, in
-the session's `verdicts` (`used`, `known`, `not_needed`, `wrong`).
+the session's `verdicts` (`used`, `known`, `all_clear`, `outdated`).
 
 ## Saving into memory
 
@@ -302,13 +302,13 @@ the session's `verdicts` (`used`, `known`, `not_needed`, `wrong`).
 ```python
 # The end of a turn saves the conversation into the session's document
 # (`session:<id>` unless you named one), where memories are extracted from it.
-await client.sessions.append_session_events(
+await client.sessions.append_session(
     "my-bank",
     session_id,
     SessionAppendRequest.from_dict({
         "messages": [{"id": "4", "role": "assistant", "content": "Fixed: half cents round down."}],
         "turn_end": True,
-        "ack": delivered,
+        "acked_thought": delivered,
     }),
 )
 ```
@@ -318,13 +318,13 @@ await client.sessions.append_session_events(
 ```javascript
 // The end of a turn saves the conversation into the session's document
 // (`session:<id>` unless you named one), where memories are extracted from it.
-await sdk.appendSessionEvents({
+await sdk.appendSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: {
         messages: [{ id: '4', role: 'assistant', content: 'Fixed: half cents round down.' }],
         turn_end: true,
-        ack: delivered,
+        acked_thought: delivered,
     },
 });
 ```
@@ -346,8 +346,8 @@ reply.SetContent(text("Fixed: half cents round down."))
 turn := hindsight.NewSessionAppendRequest()
 turn.SetMessages([]hindsight.SessionMessage{*reply})
 turn.SetTurnEnd(true)
-turn.SetAck(delivered)
-if _, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessionID).
+turn.SetAckedThought(delivered)
+if _, _, err := client.SessionsAPI.AppendSession(ctx, "my-bank", sessionID).
 	SessionAppendRequest(*turn).Execute(); err != nil {
 	log.Fatalf("turn end: %v", err)
 }
@@ -364,7 +364,7 @@ the last saved one, so its memories are extracted from the new turns only.
 
 ```python
 # One session: its counts, what the agent is working on, and every thought with what the agent
-# said it did with it (used, already had it, not needed, or wrong).
+# said it did with it (used, already had it, all clear, or outdated).
 s = await client.sessions.get_session("my-bank", session_id)
 print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.outcomes, s.verdicts)
 for thought in s.thoughts:
@@ -375,7 +375,7 @@ for thought in s.thoughts:
 
 ```javascript
 // One session: its counts, what the agent is working on, and every thought with what the agent
-// said it did with it (used, already had it, not needed, or wrong).
+// said it did with it (used, already had it, all clear, or outdated).
 const { data: s } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
@@ -397,7 +397,7 @@ hindsight session get my-bank "$SESSION_ID"
 
 ```go
 // One session: its counts, what the agent is working on, and every thought with what the agent
-// said it did with it (used, already had it, not needed, or wrong).
+// said it did with it (used, already had it, all clear, or outdated).
 s, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 if err != nil {
 	log.Fatalf("get: %v", err)
@@ -414,7 +414,7 @@ for _, thought := range s.Thoughts {
 
 Besides its `settings` (`document`, `thoughts`, `drop_saved_turns`, `index_tool_output`, and how its
 saves are retained) and the counts of the list (`message_count`, `checked_count`, `thought_count`,
-`verdicts`, `turn_count`, `saved_turns`, `unsaved_turns`), a session has:
+`verdicts`, `turn_count`, `saved_turn_count`, `unsaved_turn_count`), a session has:
 
 - `request`: the user's latest request, as the checks read it.
 - `files`: the files the work changed so far, from your latest `state`.
@@ -424,8 +424,8 @@ saves are retained) and the counts of the list (`message_count`, `checked_count`
 - `thoughts`, oldest first: each thought's `seq`, `number`, `text`, `trigger` (what it answered:
   `request` for a user's request, `work` for a batch of the agent's work), the `turn_seq` of the turn
   that made the moment and the `from_seq` of its first turn, the `memory_ids` it used, its `source`,
-  when it was written (`created_at`) and first handed to your client (`handed_at`), and the agent's
-  `feedback`: a `verdict` (`used`, `known`, `not_needed`, `wrong`) and the agent's own `reason`. Each
+  when it was written (`created_at`) and first handed to your client (`delivered_at`), and the agent's
+  `feedback`: a `verdict` (`used`, `known`, `all_clear`, `outdated`) and the agent's own `reason`. Each
   thought also has its `moment` (the request, or what the agent said in the batch it answered) and its
   `trace`: the `question` reflect was asked and the `context` sent with it, the `steps` it took (`kind`,
   `ms`, `detail`), the `memories` it read (`id`, `text`), its `answer`, the `quote_score`, and how long
@@ -561,7 +561,7 @@ for _, thought := range detail.Thoughts {
 
 `GET .../sessions/search?q=...` finds the turns of the bank's sessions whose words match, best
 first: BM25 on the server's [text-search backend](../configuration.md), the same index code as
-memory recall. Text only, no embeddings. Filters: `session_ids` (repeat it), `from` and `to` (the
+memory recall. Text only, no embeddings. Filters: `session_ids` (repeat it), `start_date` and `end_date` (the
 turn's time), `role` (`user` or `assistant`). Each hit has its `session_id`, `seq`, `role`, `at`, a
 `snippet` (the words around the match) and a `score` (higher is better, within one search); `more`
 says more turns matched than `limit` (default 25, at most 100). Tool outputs are searched too,
@@ -571,7 +571,7 @@ unless the session has `index_tool_output` off.
 
 ```python
 # The turns of the bank's sessions whose words match, best first, with the words around each
-# match. Filter by session, by time (`var_from` / `to`) and by role.
+# match. Filter by session, by time (`start_date` / `end_date`) and by role.
 found = await client.sessions.search_sessions("my-bank", q="half cents rounding", role="user", limit=25)
 for hit in found.hits:
     print(hit.session_id, hit.seq, hit.role, hit.snippet)
@@ -581,7 +581,7 @@ for hit in found.hits:
 
 ```javascript
 // The turns of the bank's sessions whose words match, best first, with the words around each
-// match. Filter by session, by time (`from` / `to`) and by role.
+// match. Filter by session, by time (`start_date` / `end_date`) and by role.
 const { data: found } = await sdk.searchSessions({
     client: apiClient,
     path: { bank_id: 'my-bank' },
@@ -735,7 +735,7 @@ if _, _, err := client.SessionsAPI.DeleteSession(ctx, "my-bank", sessionID).Exec
 ## Access
 
 Sessions go through the same extension hooks as other bank reads and writes
-(`append_session_events`, `update_session`, `delete_session`; `list_sessions`, `get_session` (also
+(`append_session`, `update_session`, `delete_session`; `list_sessions`, `get_session` (also
 for turns), `search_sessions`). A caller confined to a tag scope is refused (`403`): the checks search the
 whole bank, so the thoughts could carry memories outside the caller's tags.
 
@@ -754,4 +754,4 @@ moments are then settled without an LLM call.
 
 The coding-agents plugin streams every Claude Code and Codex session into a live session (see
 [Coding Agents](../../sdks/integrations/coding-agents.md)). Agents can also read sessions through the
-[MCP server](../mcp-server.md): `sessions_list`, `sessions_search` and `sessions_read`.
+[MCP server](../mcp-server.md): `list_sessions`, `search_sessions` and `get_session`.

@@ -1,5 +1,5 @@
 /**
- * The live session's client half (`autoInject: "live"`): Hindsight beside the coding agent,
+ * The live session's client half (`autoInject: "thoughts"`): Hindsight beside the coding agent,
  * speaking only when memory holds something the agent must hear. The session itself runs in
  * Hindsight (core/session-sync.ts); this module is what the plugin adds around it — how a
  * note reads to the agent, where its source is, and the files the session checks edits against.
