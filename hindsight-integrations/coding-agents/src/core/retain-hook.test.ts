@@ -1341,7 +1341,7 @@ describe("runRetainHook with the live session on a session", () => {
     expect(written.map((w) => JSON.parse(w))).toEqual([
       {
         systemMessage:
-          "🧠 Hindsight is thinking (the agent picks this up with your next message):\n- K is 1024.",
+          "Hindsight is thinking (the agent picks this up with your next message):\n- K is 1024.",
       },
     ]);
     expect(takePendingContext(notesKey("claude-code"), `sess-live-${basename(root)}`)).toBe(

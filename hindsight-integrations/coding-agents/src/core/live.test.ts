@@ -33,17 +33,17 @@ describe("the note's source", () => {
         source: { document_id: "git:abc", quote: "memory as 1024" },
       })
     ).toBe(
-      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: git show abc — "memory as 1024". Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; all clear: …"`
+      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: git show abc — "memory as 1024". Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is wrong). Thoughts that changed nothing may share one line: "> Hindsight thoughts #1, #… — …; all clear: …"`
     );
     expect(renderNote({ seq: 1, text: "K is 1024." })).toBe(
-      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: project memory. Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; all clear: …"`
+      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: project memory. Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is wrong). Thoughts that changed nothing may share one line: "> Hindsight thoughts #1, #… — …; all clear: …"`
     );
   });
 
   it("asks the agent to mention every note: credit one it used, name one it did not need", () => {
     // The server counts these exact lines (engine/sessions/service.py CREDIT_RE / DISMISS_RE).
     expect(noteCredit(8)).toContain("**Thanks to Hindsight thought #8**");
-    expect(noteDismiss(8)).toBe("> 🧠 Hindsight thought #8 —");
+    expect(noteDismiss(8)).toBe("> Hindsight thought #8 —");
     expect(LIVE_DECLARATION).toContain(NOTE_CREDIT);
     expect(LIVE_DECLARATION).toContain(NOTE_DISMISS);
   });

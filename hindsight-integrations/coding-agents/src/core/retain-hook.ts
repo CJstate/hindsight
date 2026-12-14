@@ -60,7 +60,7 @@ const HEADLESS_RETAIN_RESERVE_MS = 15_000;
 export const HEADLESS_NOTE_LEAD =
   "A memory check found the note below. It can be wrong: check it against your files first. " +
   "If it is wrong, change nothing because of it and say so in your summary with the line " +
-  '"🧠 Hindsight thought #<number> — <what it said>; outdated: <why>".';
+  '"Hindsight thought #<number> — <what it said>; outdated: <why>".';
 
 /** Asks a headless run, once, for the lines it owes. On 2026-12-09 scheduled jobs ended with 16 of their
  *  thoughts unanswered: handed mid-run, then left out of the summary (one run answered only the
@@ -69,12 +69,12 @@ export function unansweredAsk(numbers: number[]): string {
   const named = numbers.map((n) => `#${n}`).join(", ");
   return (
     `You have not answered Hindsight thought${numbers.length > 1 ? "s" : ""} ${named}. Before you finish, ` +
-    "give each its 🧠 line in your summary, as the session start asks: what you did differently " +
+    "give each its Hindsight thought line in your summary, as the session start asks: what you did differently " +
     "thanks to it, or that you already had it, that it changed nothing, or that it is wrong, and why."
   );
 }
 
-/** The thoughts a run was handed ("Hindsight thought #12: …" in a hook's context) that no 🧠 line of
+/** The thoughts a run was handed ("Hindsight thought #12: …" in a hook's context) that no line of
  *  the agent's own text names yet. Only the agent's text counts: the hand-over itself quotes the
  *  line to write, number included. */
 export function unansweredThoughts(transcriptPath: string, lastReply = ""): number[] {
@@ -88,7 +88,8 @@ export function unansweredThoughts(transcriptPath: string, lastReply = ""): numb
   const answered = new Set<number>();
   const answers = (text: string) => {
     for (const line of text.split("\n"))
-      if (line.includes("🧠")) for (const m of line.matchAll(/#(\d+)/g)) answered.add(Number(m[1]));
+      if (line.includes("🧠") || /Hindsight thoughts? #\d/.test(line))
+        for (const m of line.matchAll(/#(\d+)/g)) answered.add(Number(m[1]));
   };
   answers(lastReply);
   for (const line of raw.split("\n")) {

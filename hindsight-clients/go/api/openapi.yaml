@@ -18516,8 +18516,8 @@ components:
             type: integer
           description: "The agent's answer about each thought, counted once per thought,\
             \ by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`,\
-            \ `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had\
-            \ it / all clear / outdated: ...`)."
+            \ `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it\
+            \ / all clear / outdated: ...`)."
           title: Verdicts
         turn_count:
           description: "Turns the session has stored, by `seq`: the last turn's `seq`."
@@ -19023,8 +19023,8 @@ components:
             type: integer
           description: "The agent's answer about each thought, counted once per thought,\
             \ by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`,\
-            \ `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had\
-            \ it / all clear / outdated: ...`)."
+            \ `not_needed` and `wrong` (`Hindsight thought #N — ...; already had it\
+            \ / all clear / outdated: ...`)."
           title: Verdicts
         turn_count:
           description: "Turns the session has stored, by `seq`: the last turn's `seq`."

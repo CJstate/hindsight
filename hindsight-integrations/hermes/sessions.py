@@ -161,10 +161,10 @@ class SessionLink:
         return notes
 
 
-NOTE_CREDIT = "> 🧠 **From Hindsight memory (live session #<note number>)** —"
+NOTE_CREDIT = "> **From Hindsight memory (live session #<note number>)** —"
 # Every note is mentioned, so the user sees Hindsight at work even when it had nothing to add; the
 # server counts both lines (the session's verdicts).
-NOTE_DISMISS = "> 🧠 **Hindsight note (live session #<note number>)** —"
+NOTE_DISMISS = "> **Hindsight note (live session #<note number>)** —"
 
 
 def notes_block(notes: list[SessionThought]) -> str:

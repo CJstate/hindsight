@@ -1201,6 +1201,13 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
             "wrong",
             "the commit it cites sets 1024.",
         ),
+        # The line without the 🧠 (dropped 2026-12-14).
+        (
+            "> Hindsight thought #7 — K is 1024; all clear: this change does not touch K.",
+            "not_needed",
+            "this change does not touch K.",
+        ),
+        ("> **Thanks to Hindsight thought #7**, I kept K at 1024.", "used", "I kept K at 1024."),
         # The words asked before 2026-12-14, still written by agents in sessions started earlier.
         (
             "> 🧠 Hindsight thought #7 — K is 1024; no change: I already used 1024.",
@@ -1255,6 +1262,12 @@ def test_thoughts_that_changed_nothing_can_share_one_line():
 
     fb = thought_feedback("> 🧠 Hindsight thoughts #7, #9 and #12 — ports and screenshots; no change: other task.")
     assert sorted(fb) == [7, 9, 12] and {f.verdict for f in fb.values()} == {"not_needed"}
+
+
+def test_a_thought_named_inside_a_sentence_is_not_a_verdict():
+    from hindsight_api.engine.sessions.service import thought_feedback
+
+    assert thought_feedback("As Hindsight thought #7 said, K is 1024, so I kept it.") == {}
 
 
 def test_used_wins_when_a_message_names_a_note_twice():

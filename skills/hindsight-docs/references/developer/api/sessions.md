@@ -288,7 +288,7 @@ thought of the session used, nor one resting on a memory built only from the ses
 
 Ask your agent to tell the user about every thought, in its reply, with one line naming it by its
 `number`: `**Thanks to Hindsight thought #12**, <what changed>` for a thought it used, and
-`🧠 Hindsight thought #12 — <what it said>; already had it: <how>` for one that was right but the
+`Hindsight thought #12 — <what it said>; already had it: <how>` for one that was right but the
 agent already had, `...; all clear: <why>` for one that does not apply (memory checked the work and
 found nothing to change), and `...; outdated: <why>` when it is false or out of date. The older
 `no change:` and `wrong:` are read the same way. Hindsight reads these lines in the agent's messages as they stream in,

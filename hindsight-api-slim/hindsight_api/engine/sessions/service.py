@@ -130,7 +130,7 @@ RECENT_CHECKS = 200
 # One line can name several notes ("live session #10 / #21"): in beta reading only the first left
 # the other counted as not needed.
 # The coding-agents plugin has the agent name notes as thoughts: "**Thanks to Hindsight thought #12**"
-# only when it changed the work, else one plain "🧠 Hindsight thought #12 — ..." with its verdict.
+# only when it changed the work, else one plain "Hindsight thought #12 — ..." with its verdict.
 # Short requests ("go on", "fix it") repeat across unrelated sessions: only a longer one names a job.
 INHERIT_MIN_GOAL_CHARS = 40
 CREDIT_RE = re.compile(
@@ -146,7 +146,9 @@ DISMISS_RE = re.compile(
     # thought counts; a credit line is read above and wins.
     # "thoughts #12, #14 — ...": the thoughts that changed nothing share one line (2026-12-09: a turn
     # that got nine thoughts ended in nine lines about them).
-    r"|🧠 Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
+    # Without the 🧠 (dropped 2026-12-14) the line must start with it, so a mention of a thought
+    # inside a sentence is not read as a verdict.
+    r"|(?:🧠\s*|^\s*>?\s*)Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
 )
 NOTE_NUMBER_RE = re.compile(r"#(\d+)")
 NOTE_SEARCH_RE = re.compile(r"#?(\d+)")

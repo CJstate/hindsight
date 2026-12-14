@@ -14,7 +14,7 @@ import type { FileChange, SessionThought } from "./session-events";
  * consciousness beside the agent, not a colleague handing it notes — and every line names
  * Hindsight, so the user sees whose thought it is.
  */
-export const NOTE_LEAD = "🧠 Hindsight thought:";
+export const NOTE_LEAD = "Hindsight thought:";
 
 /**
  * How the agent credits a thought that changed what it did — only that: the user should see plainly
@@ -22,7 +22,7 @@ export const NOTE_LEAD = "🧠 Hindsight thought:";
  * agent "used" 34 notes of which a judge found 8 changed its work; the rest only agreed with it.
  */
 export const noteCredit = (n: number | string): string =>
-  `> 🧠 **Thanks to Hindsight thought #${n}**,`;
+  `> **Thanks to Hindsight thought #${n}**,`;
 export const NOTE_CREDIT = noteCredit("<number>");
 
 /**
@@ -31,7 +31,7 @@ export const NOTE_CREDIT = noteCredit("<number>");
  * agents wrote "set aside" for thoughts they had acted on: the choice is now one question, did it
  * change what you did. The server counts this line as not needed.
  */
-export const noteDismiss = (n: number | string): string => `> 🧠 Hindsight thought #${n} —`;
+export const noteDismiss = (n: number | string): string => `> Hindsight thought #${n} —`;
 export const NOTE_DISMISS = noteDismiss("<number>");
 
 /**
@@ -66,10 +66,12 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * "All clear" / "outdated" (2026-12-14): the user reads these lines, and "no change" / "wrong" read as
  * Hindsight failing. A thought that changed nothing is memory confirming the work needs nothing more,
  * and one the agent finds false is set aside from then on. The server reads the old words too.
+ * No 🧠 (2026-12-14): the lines lead with "Hindsight thought #N", which already says whose it is; the
+ * server still reads lines that carry it.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
-  'surface from past sessions and commits, each starting with "🧠 Hindsight thought #<number>". A thought ' +
+  'surface from past sessions and commits, each starting with "Hindsight thought #<number>". A thought ' +
   "recalls a project decision, and it holds even when the request does not mention it: a fix that " +
   "contradicts a past decision is a wrong fix. Each thought says where it was recalled from: check it; " +
   "if the source says what the thought claims, act on it as part of the task; ignore it only if the " +
@@ -89,7 +91,7 @@ export const LIVE_DECLARATION =
   "If no, only because it does not apply to your work or repeats what you just did or said (a right " +
   "thought you had missed is not this: act on it now, and credit it):\n" +
   `${NOTE_DISMISS} <what it said>; all clear: <why>\n` +
-  'Several thoughts that changed nothing share one line, naming each: "> 🧠 Hindsight thoughts #12, #14 — ' +
+  'Several thoughts that changed nothing share one line, naming each: "> Hindsight thoughts #12, #14 — ' +
   '<what they said, briefly>; all clear: <why>". A thought you used or found outdated keeps its own line.\n' +
   "If it is outdated or wrong (what it claims is false: its source does not say it, or the code or a later decision " +
   "contradicts it; a loosely quoted source for a true point is not wrong):\n" +
@@ -136,7 +138,7 @@ export function renderNote(n: SessionThought, cwd?: string): string {
     `${NOTE_LEAD.replace("thought:", `thought #${num}:`)} ${n.text.trim()} Source: ${whereFor(n.source, cwd)}${quote ? ` — "${quote}"` : ""}` +
     `. Share it with the user in your next message: "${noteCredit(num)} …" if you did or will do something differently because of it, ` +
     `else "${noteDismiss(num)} …; all clear: …" (or "…; already had it: …", or "…; outdated: …" if it is ` +
-    `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; all clear: …"`
+    `wrong). Thoughts that changed nothing may share one line: "> Hindsight thoughts #${num}, #… — …; all clear: …"`
   );
 }
 
@@ -187,10 +189,10 @@ export function notesForUser(rendered: string): string {
     .split("\n\n")
     .map((n) =>
       n
-        .replace(/^🧠 Hindsight thought (#\d+)?:\s*/, "")
+        .replace(/^(?:🧠 )?Hindsight thought (#\d+)?:\s*/, "")
         .split(" Source: ")[0]
         .trim()
     )
     .filter(Boolean);
-  return `🧠 Hindsight is thinking (the agent picks this up with your next message):\n${says.map((t) => `- ${t}`).join("\n")}`;
+  return `Hindsight is thinking (the agent picks this up with your next message):\n${says.map((t) => `- ${t}`).join("\n")}`;
 }
