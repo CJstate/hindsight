@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone, tzinfo
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from ...cancellation import OperationCancelledError
 from ...config import DEFAULT_RECALL_CHUNKS_MAX_TOKENS, DEFAULT_RECALL_MAX_TOKENS, get_config
@@ -1147,31 +1147,33 @@ async def _run_reflect_agent_inner(
             bank_profile.get("mission"), llm_output_language, directives, settled=settled
         )
         answer_format = SettledAbstainAnswer if settled else AbstainAnswer
-        reply = _abstain_answer_from(
-            await _tracked_llm_call(
-                answer_prompt,
-                "abstain_answer",
-                answer_system,
-                synthesis_max_completion_tokens,
-                response_format=answer_format,
-            ),
-            settled=settled,
-        )
+
+        async def _ask_answer(prompt: str) -> Any:
+            """The answer call, asked once more when the reply does not fit its format. Gemma on an
+            OpenAI-compatible endpoint answers now and then with a copy of the schema itself, strict
+            schema or not (CI, 2026-12-14). Handled here, not in the provider: only an abstain reflect
+            asks this, and every other structured call keeps the provider's behaviour. A second misfit
+            is silence (``_abstain_answer_from`` reads None as nothing to say)."""
+            for attempt in (1, 2):
+                try:
+                    return await _tracked_llm_call(
+                        prompt,
+                        "abstain_answer",
+                        answer_system,
+                        synthesis_max_completion_tokens,
+                        response_format=answer_format,
+                    )
+                except ValidationError as e:
+                    logger.warning(f"[REFLECT {reflect_id}] Abstain answer did not fit (try {attempt}): {e}")
+            return None
+
+        reply = _abstain_answer_from(await _ask_answer(answer_prompt), settled=settled)
         if _cut_inside_code(reply.answer):
             # Grammar-enforced JSON ends the answer string at the first unescaped double quote, so a
             # model copying `".csv" -> "text/csv"` stopped at "`.csv` must be `": 5 of 160 sde-bench
             # thoughts (2026-12-10), each cut exactly before the value the agent needed. Asked once
             # more, told to write values in backticks; the prompt is otherwise unchanged.
-            reply = _abstain_answer_from(
-                await _tracked_llm_call(
-                    answer_prompt + _CUT_AT_QUOTE_NOTE,
-                    "abstain_answer",
-                    answer_system,
-                    synthesis_max_completion_tokens,
-                    response_format=answer_format,
-                ),
-                settled=settled,
-            )
+            reply = _abstain_answer_from(await _ask_answer(answer_prompt + _CUT_AT_QUOTE_NOTE), settled=settled)
         answer = reply.answer.strip()
         if not reply.applies or answer.strip("\"'`.*").upper() in ("", _NOTHING_TO_SEARCH):
             return _abstained(iterations_completed)

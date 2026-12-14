@@ -10,10 +10,11 @@ import json
 from unittest.mock import AsyncMock
 
 import pytest
+from pydantic import ValidationError
 
 from hindsight_api.engine.decision_model import EvidencePick
 from hindsight_api.engine.reflect.agent import ReflectNoAnswerError, run_reflect_agent
-from hindsight_api.engine.reflect.models import SettledAbstainAnswer
+from hindsight_api.engine.reflect.models import AbstainAnswer, SettledAbstainAnswer
 from hindsight_api.engine.response_models import LLMCallResult, LLMToolCall, LLMToolCallResult, TokenUsage
 from tests.reflect_script import closing_echo
 
@@ -292,6 +293,52 @@ async def test_the_answer_reads_the_source_text_of_the_picked_memory():
         (prompt,) = provider.answer_prompts
         assert prompt.count("the allowance is rounded UP, never truncated") == 1, "one chunk, once"
         assert (prompt.index("rounded UP") < prompt.index("overage_charge prorates")) is source_first, none
+
+
+def _schema_copy_error() -> ValidationError:
+    """What the provider raises for a reply that is the schema itself, not an answer (Gemma, now and then)."""
+    try:
+        AbstainAnswer.model_validate({"description": "An abstain answer", "type": "object", "properties": {}})
+    except ValidationError as e:
+        return e
+    raise AssertionError("the schema copy validated")
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_does_not_fit_its_format_is_asked_once_more():
+    provider = _ScriptedProvider([], answer=["Memory suffixes are binary: K=1024."])
+    answer = provider.call
+    misfits = [_schema_copy_error()]
+
+    async def call(**k):
+        if "## Memories" in k["messages"][-1]["content"] and misfits:
+            raise misfits.pop()
+        return await answer(**k)
+
+    provider.call = call  # type: ignore[method-assign]
+    pick = AsyncMock(return_value=EvidencePick(none=0.2, candidates=[0.78, 0.02]))
+
+    result = await _reflect(provider, pick=pick)
+
+    assert result.text == "Memory suffixes are binary: K=1024."
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_never_fits_its_format_is_silence():
+    provider = _ScriptedProvider([])
+    answer = provider.call
+
+    async def call(**k):
+        if "## Memories" in k["messages"][-1]["content"]:
+            raise _schema_copy_error()
+        return await answer(**k)
+
+    provider.call = call  # type: ignore[method-assign]
+    pick = AsyncMock(return_value=EvidencePick(none=0.2, candidates=[0.78, 0.02]))
+
+    result = await _reflect(provider, pick=pick)
+
+    assert result.abstained and result.text == ""
 
 
 @pytest.mark.asyncio
