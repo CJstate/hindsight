@@ -1206,6 +1206,8 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
             "this change does not touch K.",
         ),
         ("> **Thanks to Hindsight thought #7**, I kept K at 1024.", "used", "I kept K at 1024."),
+        ("- Hindsight thought #7 — K is 1024; all clear: done.", "not_needed", "done."),
+        ("> 1. Hindsight thought #7 — K is 1000; outdated: it is 1024.", "wrong", "it is 1024."),
         # The words asked before 2026-12-14, still written by agents in sessions started earlier.
         (
             "> 🧠 Hindsight thought #7 — K is 1024; no change: I already used 1024.",
@@ -1266,6 +1268,7 @@ def test_a_thought_named_inside_a_sentence_is_not_a_verdict():
     from hindsight_api.engine.sessions.service import thought_feedback
 
     assert thought_feedback("As Hindsight thought #7 said, K is 1024, so I kept it.") == {}
+    assert thought_feedback("Hindsight thought #7 flagged K; I changed it to 1024.") == {}
 
 
 def test_used_wins_when_a_message_names_a_note_twice():
@@ -1484,6 +1487,9 @@ async def test_a_tool_output_kept_without_index_is_read_but_not_searched(memory,
 
 
 async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context, monkeypatch):
+    from hindsight_api.engine.sessions import service
+
+    monkeypatch.setattr(service, "RESEND_TURNS_KEPT", 0)
     _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
     submitted = _record_retains(memory, monkeypatch)
     bank, s = _bank(), memory.sessions
@@ -1500,6 +1506,21 @@ async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context,
     assert [(t.seq, t.content) for t in page.items] == [(2, "after")]  # numbering goes on
     summary = await s.get(bank, "s1", request_context=request_context)
     assert (summary.turn_count, summary.saved_turns, summary.unsaved_turns) == (2, 1, 1)
+
+
+async def test_a_batch_resent_after_its_turns_were_saved_and_dropped_is_not_stored_again(
+    memory, request_context, monkeypatch
+):
+    """The latest saved turns stay (RESEND_TURNS_KEPT), so a retry after a lost response finds them."""
+    _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
+    submitted = _record_retains(memory, monkeypatch)
+    bank, s = _bank(), memory.sessions
+    batch = _req({"id": "1", "role": "user", "text": "hello"}, {"kind": "turn_end"}, drop_saved_turns=True)
+    await s.append(bank, "s1", batch, request_context=request_context)
+    await s.append(bank, "s1", batch, request_context=request_context)
+    assert len(submitted) == 1
+    summary = await s.get(bank, "s1", request_context=request_context)
+    assert (summary.message_count, summary.turn_count, summary.turns_since_save) == (1, 1, 0)
 
 
 async def test_thoughts_work_without_a_document(memory, request_context, monkeypatch):

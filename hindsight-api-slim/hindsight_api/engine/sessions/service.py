@@ -117,6 +117,8 @@ MIN_QUOTE_SCORE = 3
 # turns since the turn table: about two per tool call (the call and its output); it was 300 saved
 # lines, one per tool call.
 SAVE_AT_TURNS = 600
+# Saved turns that drop_saved_turns keeps, so a resent batch is still found by its ids.
+RESEND_TURNS_KEPT = 200
 # The most turns one save writes; a save that leaves more queues the next one.
 SAVE_MAX_TURNS = 2000
 # The moments a session keeps a short record of (checked or set aside, how each ended), newest last.
@@ -143,9 +145,11 @@ DISMISS_RE = re.compile(
     # thought counts; a credit line is read above and wins.
     # "thoughts #12, #14 — ...": the thoughts that changed nothing share one line (2026-12-09: a turn
     # that got nine thoughts ended in nine lines about them).
-    # Without the 🧠 (dropped 2026-12-14) the line must start with it, so a mention of a thought
-    # inside a sentence is not read as a verdict.
-    r"|(?:🧠\s*|^\s*>?\s*)Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
+    r"|🧠 Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
+    # Without the 🧠 (dropped 2026-12-14) the line must start with the thought (after a quote mark or
+    # a list bullet) and go on with a dash or colon, so a sentence that mentions a thought ("Hindsight
+    # thought #7 flagged K; I changed it") is not read as a verdict.
+    r"|^\s*>?\s*(?:[-*]\s+|\d+\.\s+)?Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]"
 )
 NOTE_NUMBER_RE = re.compile(r"#(\d+)")
 NOTE_SEARCH_RE = re.compile(r"#?(\d+)")
@@ -599,17 +603,6 @@ class SessionService:
 
     # ------------------------------------------------------------------ append
 
-    @staticmethod
-    async def _last_message_id(conn: Any, bank_id: str, session_id: str, last_seq: int) -> str:
-        """The id of the session's last stored message: a turn end sent with no messages ends it."""
-        found = await conn.fetchval(
-            f"SELECT message_id FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2 AND seq = $3",
-            bank_id,
-            session_id,
-            last_seq,
-        )
-        return found or ""
-
     async def append(
         self,
         bank_id: str,
@@ -699,7 +692,8 @@ class SessionService:
                 ended = (
                     request.messages[-1].id
                     if request.messages
-                    else await self._last_message_id(conn, bank_id, session_id, last_seq)
+                    # A turn gone from the store was saved, so it had ended: the same turn end.
+                    else (await self.turns.message_id_at(conn, bank_id, session_id, last_seq)) or last_turn_end
                 )
                 if ended != last_turn_end:
                     last_turn_end = ended
@@ -1528,12 +1522,15 @@ class SessionService:
             # Read again: a PATCH may have turned it on or off while the retain was submitted.
             drop = _settings_of(None, conn.parse_json(current["settings"])).drop_saved_turns
         if drop:
-            await self.turns.delete_up_to(bank_id, session_id, plan.to_seq)
+            # The latest saved turns stay: a client resends its last unacknowledged batch (the
+            # coding-agents plugin: at most 200 messages), and the turn store finds a resent message
+            # by its id. Deleted, it would be stored and saved a second time.
+            await self.turns.delete_up_to(bank_id, session_id, plan.to_seq - RESEND_TURNS_KEPT)
         return _now() if left else None
 
     # ------------------------------------------------------------------ reads
 
-    # The list reads only small columns: the state and seen ids stay on disk.
+    # The list reads only small columns: the watcher state stays on disk.
     @staticmethod
     def _summary_columns(conn: Any) -> str:
         return (

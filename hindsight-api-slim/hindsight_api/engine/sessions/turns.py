@@ -73,6 +73,10 @@ class TurnStore(ABC):
         its messages, and each is stored once. ``conn`` as in ``append``."""
 
     @abstractmethod
+    async def message_id_at(self, conn: Any, bank_id: str, session_id: str, seq: int) -> str | None:
+        """The message id of the turn at ``seq``, or None when it is gone (dropped once saved)."""
+
+    @abstractmethod
     async def read(
         self, bank_id: str, session_id: str, *, from_seq: int, to_seq: int | None, limit: int
     ) -> list[SessionTurn]:
@@ -157,6 +161,14 @@ class PostgresTurnStore(TurnStore):
             row = _to_row(t, index_tool_output)
             rows.append((bank_id, session_id, t.seq, t.role, t.at, row.text, row.data, t.id))
         await conn.executemany(f"INSERT INTO {fq_table('session_turns')} ({columns}) VALUES ({values})", rows)
+
+    async def message_id_at(self, conn: Any, bank_id: str, session_id: str, seq: int) -> str | None:
+        return await conn.fetchval(
+            f"SELECT message_id FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2 AND seq = $3",
+            bank_id,
+            session_id,
+            seq,
+        )
 
     async def stored_ids(self, conn: Any, bank_id: str, session_id: str, message_ids: list[str]) -> set[str]:
         if not message_ids:
