@@ -673,6 +673,11 @@ const AUTO_INJECT_MODES: readonly AutoInject[] = ["reflect", "pages", "recall", 
  *  whose transcript the plugin reads into a session. */
 export const LIVE_HARNESSES: readonly string[] = Object.keys(SESSION_HARNESSES);
 
+/** Whether any part of the config (global, a `banks.<id>` or `paths.<dir>` override) asks for
+ *  "thoughts". A string check of the overrides: cheap enough for a hook that runs on every tool call. */
+export const asksForThoughts = (cfg: Pick<Config, "autoInject" | "banks" | "paths">): boolean =>
+  cfg.autoInject === "thoughts" || JSON.stringify([cfg.banks, cfg.paths]).includes('"thoughts"');
+
 /** Whether this session runs the live session. */
 export const isLive = (cfg: Pick<Config, "autoInject">, harness: string): boolean =>
   cfg.autoInject === "thoughts" && LIVE_HARNESSES.includes(harness);

@@ -421,11 +421,12 @@ export async function runRetainHook(
     // 1.5 extra model calls a task: of 256 reopenings 37 were credited and 94 called wrong, since a
     // thought judged against work the agent has since finished is mostly stale.
     if (synced || failed) {
-      const notes = live
-        ? [takePendingContext(notesKey(spec.harness), sessionId), ...(synced?.notes ?? [])]
-            .filter(Boolean)
-            .join("\n\n")
-        : "";
+      const notes = [
+        takePendingContext(notesKey(spec.harness), sessionId),
+        ...(synced?.notes ?? []),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       if (notes) {
         stashPendingContext(notesKey(spec.harness), sessionId, notes); // the next prompt hands it over
         if (spec.stopShowsNotes)

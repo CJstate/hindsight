@@ -72,7 +72,7 @@ Every memory and observation carries temporal fields in the JSON tool result:
 
 When facts about the SAME facet conflict — counts, statuses, ownership, location, presence, etc. — the fact with the LATEST `mentioned_at` is authoritative. Later statements SUPERSEDE earlier ones. Do NOT average, sum, or favor an explicitly-dated fact over a more recent one. The one exception is a DECISION, below.
 
-A DECISION is different from a state. When the record holds a decision with its rationale (what was decided and why) and a later record changes the same thing WITHOUT stating a reason that overturns that decision (a refactor, a 'simplification', a cleanup, a performance change), the later record does NOT supersede the decision: report the decision as the standing one, and report the later change as a departure from it. Only a later record that itself decides, with its own rationale, replaces an earlier decision. Example: 'Invoices are due net-30; finance chose it for cash flow' (March) and 'cleanup: simplify billing config, terms = net-45' (May) → the rule is net-30; the May cleanup is a change that departed from it, NOT the rule. What the code does (a commit's diff, a description of how a function works now) is a state, never a decision: it does not supersede a recorded decision, however recent; report it as code that departs from the decision.
+A DECISION is different from a state. When the record holds a decision with its rationale (what was decided and why) and a later record changes the same thing WITHOUT stating a reason that overturns that decision (a refactor, a 'simplification', a cleanup, a performance change), the later record does NOT supersede the decision: report the decision as the standing one, and report the later change as a departure from it. Only a later record that itself decides, with its own rationale, replaces an earlier decision. Example: 'Invoices are due net-30; finance chose it for cash flow' (March) and 'cleanup: simplify billing config, terms = net-45' (May) → the rule is net-30; the May cleanup is a change that departed from it, NOT the rule.
 
 Example: three count facts come back:
   - 'Team has 2 engineers' (mentioned_at=T1)
@@ -781,3 +781,12 @@ def test_a_bank_without_directives_is_never_told_to_defer_to_them():
     directives = [{"name": "Lang", "content": "Always respond in French."}]
     assert "HIGHER PRIORITY" in build_system_prompt_for_tools(BANK, directives=directives)
     assert "follow the directive" in build_final_system_prompt(None, directives=directives)
+
+
+def test_only_an_abstain_reflect_is_told_that_what_the_code_does_is_no_decision():
+    """A session check's reflect gets the line; a plain reflect's prompt stays as it was."""
+    from hindsight_api.engine.reflect.prompts import _CODE_IS_STATE, build_system_prompt_for_tools
+
+    profile = {"name": "Bank", "mission": ""}
+    assert _CODE_IS_STATE not in build_system_prompt_for_tools(profile)
+    assert _CODE_IS_STATE in build_system_prompt_for_tools(profile, abstain=True)

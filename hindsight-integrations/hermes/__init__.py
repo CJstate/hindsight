@@ -23,6 +23,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -875,6 +876,15 @@ _SYSTEM_PROMPT_TAILS = {
 
 # A session_context read runs before the first prompt is built, so it gets its own short bound.
 _SESSION_CONTEXT_TIMEOUT = 5.0
+
+
+def _session_never_stored(exc: Exception) -> bool:
+    """A session send the server certainly did not store: an error reply, or no connection at all.
+    A timeout is not one: the server may have stored it."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return True
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    return isinstance(reason, ConnectionError)
 
 
 # How long a tool result waits for its live-session send (see on_tool_result).
@@ -2696,14 +2706,20 @@ class HindsightMemoryProvider(MemoryProvider):
             {"role": "user", "content": user_content},
             {"role": "assistant", "content": assistant_content},
         ]
+        batch = turn_messages(turn, self._session_turn, self._sent_calls)
+        self._sent_calls = set()
         try:
-            link.append(turn_messages(turn, self._session_turn, self._sent_calls), turn_end=True)
+            try:
+                link.append(batch, turn_end=True)
+            except Exception:
+                link.append(batch, turn_end=True)  # once more: the messages carry ids, a resend is safe
         except Exception as exc:
-            # Not in the session: the turn is retained the old way instead of being lost.
-            logger.warning("Hindsight session: turn not sent, retaining it per turn: %s", exc)
-            return False
-        finally:
-            self._sent_calls = set()
+            if _session_never_stored(exc):
+                # Refused or unreachable: the turn is retained the old way instead of being lost.
+                logger.warning("Hindsight session: turn not sent, retaining it per turn: %s", exc)
+                return False
+            # A timeout may have landed: retaining it per turn too would store the turn twice.
+            logger.warning("Hindsight session: turn may not have been sent: %s", exc)
         # A server without sessions said so on this append: the turn is retained the old way.
         return link.supported
 

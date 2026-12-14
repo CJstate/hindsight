@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deriveBankIdOrSkip } from "./bank";
-import { applyBankConfig, loadConfig, isLive, type Config } from "./config";
+import { applyBankConfig, loadConfig, isLive, type Config, asksForThoughts } from "./config";
 import { DAEMON_WAIT_RETAIN_MS, ensureDaemon } from "./daemon";
 import { diag, readHookEvent } from "./diag";
 import { HindsightClient } from "./hindsight";
@@ -85,11 +85,7 @@ export function liveConfig(harness: string, cwd: string): { cfg: Config; bankId:
   // The hook runs on every tool call of every Claude Code and Codex session, live or not. Nothing
   // asks for "thoughts" anywhere (globally, per bank or per path): exit before working out the
   // bank, which can run git, so a default install pays only for loading its config.
-  if (
-    base.autoInject !== "thoughts" &&
-    !JSON.stringify([base.banks, base.paths]).includes('"thoughts"')
-  )
-    return null;
+  if (!asksForThoughts(base)) return null;
   const derived = deriveBankIdOrSkip(base, cwd, harness);
   if (derived === null) return null;
   const resolved = applyBankConfig(base, derived, cwd);

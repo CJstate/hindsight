@@ -63,6 +63,9 @@ export interface HookInstallSpec {
   entry: string;
   /** In `HookHarnessSpec.timeoutUnit` — NOT always seconds. See that field. */
   timeout?: number;
+  /** Installed only when the config asks for autoInject "thoughts" (core/config.ts asksForThoughts):
+   *  the live session's tool hook would otherwise start a process on every tool call for nothing. */
+  whenThoughts?: true;
 }
 
 /**
@@ -305,11 +308,16 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
       prompt: { event: "UserPromptSubmit", entry: "claude-hook.js", timeout: 30 },
       stop: { event: "Stop", entry: "claude-stop-hook.js", timeout: 60 },
     },
-    // The live session (autoInject: "thoughts"; exits at once otherwise). Every tool, not only edits:
+    // The live session (autoInject: "thoughts"; installed only then, see whenThoughts). Every tool, not only edits:
     // a heads-up must reach the agent on its first read, before it has changed anything. The hook
     // returns in milliseconds; the sync runs detached (see core/live-entry.ts).
     additionalHooks: [
-      { event: "PostToolUse", entry: SESSION_HARNESSES["claude-code"].entry, timeout: 10 },
+      {
+        event: "PostToolUse",
+        entry: SESSION_HARNESSES["claude-code"].entry,
+        timeout: 10,
+        whenThoughts: true,
+      },
     ],
     // Claude Code paints color codes in systemMessage; hosts left without `color` get plain text,
     // since one that does not paint them shows the codes as text (#6502).
@@ -342,7 +350,14 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
       stop: { event: "Stop", entry: "codex-stop-hook.js", timeout: 60 },
     },
     // The live session, as on Claude Code: Codex's PostToolUse hook speaks Claude's protocol.
-    additionalHooks: [{ event: "PostToolUse", entry: SESSION_HARNESSES.codex.entry, timeout: 10 }],
+    additionalHooks: [
+      {
+        event: "PostToolUse",
+        entry: SESSION_HARNESSES.codex.entry,
+        timeout: 10,
+        whenThoughts: true,
+      },
+    ],
     sessionStart: standardSessionStart("codex"),
     prompt: codexPrompt,
     retain: {
