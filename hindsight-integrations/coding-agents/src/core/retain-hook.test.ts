@@ -7,13 +7,7 @@ import { deriveBankId } from "./bank";
 import type { TransportTurn } from "./chat";
 import { type RawConfig, resolveConfig } from "./config";
 import type { HindsightClient } from "./hindsight";
-import {
-  buildRetain,
-  HEADLESS_NOTE_LEAD,
-  unansweredAsk,
-  replayOrphanedSessions,
-  runRetainHook,
-} from "./retain-hook";
+import { buildRetain, replayOrphanedSessions, runRetainHook } from "./retain-hook";
 import { HOOK_HARNESSES } from "../harness/hook-lifecycle";
 import { NOTE_LEAD } from "./live";
 import { notesKey, startSync } from "./live-entry";
@@ -1349,8 +1343,9 @@ describe("runRetainHook with the live session on a session", () => {
     );
   });
 
-  it("in a headless run waits for a running check and hands its note to the agent as a block", async () => {
-    // `claude -p` (a scheduled job): no next prompt will carry the note, and no user sees the block.
+  it("a headless run is not held open: a late note waits for the next prompt, as in a terminal", async () => {
+    // `claude -p` (a scheduled job). Reopening finished runs for late notes cost sde-bench 1.5 model
+    // calls a task, and most of those notes were stale (2026-12-14).
     writeFileSync(
       file,
       JSON.stringify({
@@ -1360,54 +1355,18 @@ describe("runRetainHook with the live session on a session", () => {
       })
     );
     const rendered = `${NOTE_LEAD.replace("thought:", "thought #9:")} Link the stale page every run.`;
-    const answers = [
-      { notes: [] as string[], unsupported: false, checking: true },
-      { notes: [rendered], unsupported: false, checking: false },
-    ];
-    syncAnswer = async () => answers.shift() ?? { notes: [], unsupported: false };
+    let calls = 0;
+    syncAnswer = async () => {
+      calls++;
+      return { notes: [rendered], unsupported: false, checking: true };
+    };
     const { makeClient } = stubClient();
     await runRetainHook(spec, makeClient);
-    expect(written.map((w) => JSON.parse(w))).toEqual([
-      { decision: "block", reason: `${HEADLESS_NOTE_LEAD}\n\n${rendered}` },
-    ]);
-  });
-
-  it("in a headless run asks once for the lines it owes for thoughts handed earlier", async () => {
-    // Seen live (2026-12-09): a job handed six thoughts mid-run answered only the last one.
-    const line = (o: unknown) => JSON.stringify(o);
-    const handed = (n: number) =>
-      line({
-        type: "attachment",
-        entrypoint: "sdk-cli",
-        attachment: {
-          content: `🧠 Hindsight thought #${n}: X. Write "> 🧠 Hindsight thought #${n} — …"`,
-        },
-      });
-    const said = (text: string) =>
-      line({
-        type: "assistant",
-        message: { role: "assistant", content: [{ type: "text", text }] },
-      });
-    writeFileSync(
-      file,
-      [
-        line({
-          type: "user",
-          entrypoint: "sdk-cli",
-          message: { role: "user", content: "run the job" },
-        }),
-        handed(12),
-        handed(13),
-        handed(14),
-        said("> 🧠 Hindsight thoughts #12, #14 — X; no change: done already"),
-      ].join("\n")
+    expect(calls).toBe(1);
+    expect(written.map((w) => JSON.parse(w)).some((o) => "decision" in o)).toBe(false);
+    expect(takePendingContext(notesKey("claude-code"), `sess-live-${basename(root)}`)).toBe(
+      rendered
     );
-    syncAnswer = async () => ({ notes: [], unsupported: false, checking: false });
-    const { makeClient } = stubClient();
-    await runRetainHook(spec, makeClient);
-    expect(written.map((w) => JSON.parse(w))).toEqual([
-      { decision: "block", reason: unansweredAsk([13]) },
-    ]);
   });
 
   it("an interactive run never waits and never blocks", async () => {
