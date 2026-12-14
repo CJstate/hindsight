@@ -328,9 +328,10 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
         cwd: ev.cwd as string | undefined,
         // The transcript may not hold the final reply yet when Stop fires after a tool call (#5790).
         lastAssistantMessage: ev.last_assistant_message as string | undefined,
+        reply: ev.last_assistant_message as string | undefined,
       }),
       // Prose passes through; a content-block list becomes its text.
-      readLastMessage: dcodeAssistantText,
+      readReply: dcodeAssistantText,
     },
   },
   codex: {
@@ -352,9 +353,9 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
         sessionId: ev.session_id as string | undefined,
         transcriptPath: ev.transcript_path as string | undefined,
         cwd: ev.cwd as string | undefined,
-        lastAssistantMessage: ev.last_assistant_message as string | undefined,
+        reply: ev.last_assistant_message as string | undefined,
       }),
-      readLastMessage: dcodeAssistantText,
+      readReply: dcodeAssistantText,
       readTranscript: readCodexTranscript,
       originator: codexOriginator,
     },

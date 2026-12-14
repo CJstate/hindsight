@@ -773,6 +773,7 @@ async def _run_reflect_agent_inner(
         answer_as_document=answer_as_document,
         llm_output_language=llm_output_language,
         answer_ready=closing_step_answers,
+        abstain=abstain,
     )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt},
@@ -2047,7 +2048,9 @@ async def _run_reflect_agent_inner(
                 # shown again when a later search finds it, since it would be judged the same way and
                 # only cost another prune.
                 already_shown = len(shown_evidence)
-                tool_results = _drop_shown_evidence(other_tools, tool_results, shown_evidence)
+                tool_results = _drop_shown_evidence(
+                    other_tools, tool_results, shown_evidence, keep_round_repeats=abstain
+                )
                 round_found_nothing_new = iteration > 0 and len(shown_evidence) == already_shown
 
             if (
@@ -2311,18 +2314,24 @@ _ROUND_TOOLS = ("search_mental_models", "search_observations", "recall")
 
 
 def _drop_shown_evidence(
-    tool_calls: list["LLMToolCall"], tool_results: list[Any], shown: set[tuple[str, str]]
+    tool_calls: list["LLMToolCall"],
+    tool_results: list[Any],
+    shown: set[tuple[str, str]],
+    *,
+    keep_round_repeats: bool = False,
 ) -> list[Any]:
     """The round's search results without the items an earlier round returned; adds the rest to ``shown``.
 
     Only the round's own searches: a ``read_mental_models`` or ``expand`` the LLM asked for in the
     same turn is a deliberate re-read and passes untouched.
 
-    Filtered against what earlier rounds showed, never against this round's other searches: those
-    run side by side, and a memory two of them return must stay in both, or the evidence pick could
-    no longer take each search's best in turn (_round_robin): the second search came back empty.
+    With ``keep_round_repeats`` (an ``abstain`` reflect, whose first round the decision model picks
+    from) it is filtered against what earlier rounds showed, never against this round's other
+    searches: those run side by side, and a memory two of them return must stay in both, or the
+    pick could no longer take each search's best in turn (_round_robin): the second search came
+    back empty. Otherwise a repeat within the round is dropped too, as it always was.
     """
-    earlier = set(shown)
+    earlier = set(shown) if keep_round_repeats else shown
     out: list[Any] = []
     for tc, result in zip(tool_calls, tool_results):
         if _normalize_tool_name(tc.name) not in _ROUND_TOOLS or not isinstance(result, tuple):
@@ -2408,16 +2417,20 @@ class _EvidencePool:
     by_result: list[list[int]] = field(default_factory=list)
 
 
-def _evidence_pool(tool_results: list[Any], tz: tzinfo = timezone.utc) -> _EvidencePool:
+def _evidence_pool(tool_results: list[Any], tz: tzinfo = timezone.utc, *, pages: bool = False) -> _EvidencePool:
+    """The round's candidates, for the ``abstain`` pick when ``pages`` is set: mental-model pages among
+    them, and an item two searches returned listed once. Pruning (``pages`` unset) leaves pages whole,
+    so it never sends them, and weighs every occurrence on its own, as it always did."""
     pool = _EvidencePool()
-    seen: dict[tuple[str, str], int] = {}
+    seen: dict[tuple[int | str, ...], int] = {}
 
     def add(i: int, key: str, item_id: str, text: str) -> None:
-        if (key, item_id) not in seen:
-            seen[(key, item_id)] = len(pool.slots)
+        ident = (key, item_id) if pages else (i, key, item_id)
+        if ident not in seen:
+            seen[ident] = len(pool.slots)
             pool.slots.append((i, key, item_id))
             pool.texts.append(text)
-        pool.by_result[-1].append(seen[(key, item_id)])
+        pool.by_result[-1].append(seen[ident])
 
     for i, output in enumerate(tool_results):
         if not isinstance(output, tuple) or not isinstance(output[0], dict) or "error" in output[0]:
@@ -2428,7 +2441,7 @@ def _evidence_pool(tool_results: list[Any], tz: tzinfo = timezone.utc) -> _Evide
             for item in data.get(key) or []:
                 if isinstance(item, dict) and "id" in item:
                     add(i, key, str(item["id"]), _evidence_line(item, tz))
-        for item in data.get("mental_models") or []:
+        for item in (data.get("mental_models") or []) if pages else []:
             if isinstance(item, dict) and "id" in item:
                 add(i, "mental_models", str(item["id"]), _page_line(item))
         for chunk_id, chunk in (data.get("chunks") or {}).items():
@@ -2443,15 +2456,16 @@ def _evidence_pool(tool_results: list[Any], tz: tzinfo = timezone.utc) -> _Evide
     return pool
 
 
-def _keep_slots(tool_results: list[Any], kept: set[tuple[int, str, str]]) -> list[Any]:
-    """``tool_results`` with only the ``kept`` candidates, and the source facts those cite."""
+def _keep_slots(tool_results: list[Any], kept: set[tuple[int, str, str]], *, pages: bool = False) -> list[Any]:
+    """``tool_results`` with only the ``kept`` candidates, and the source facts those cite. Pages are
+    filtered only with ``pages`` (they were candidates); otherwise they pass whole."""
     pruned: list[Any] = []
     for i, output in enumerate(tool_results):
         if not isinstance(output, tuple) or not isinstance(output[0], dict) or "error" in output[0]:
             pruned.append(output)
             continue
         data = dict(output[0])
-        for key in ("observations", "memories", "mental_models"):
+        for key in ("observations", "memories", "mental_models") if pages else ("observations", "memories"):
             if key in data:
                 data[key] = [item for item in data[key] if (i, key, str(item.get("id"))) in kept]
         if "chunks" in data:
@@ -2490,8 +2504,7 @@ async def _prune_round(
         logger.warning(f"[REFLECT {reflect_id}] Decision-orchestrated: pruning failed, keeping all evidence: {e}")
         return tool_results
 
-    # The pool holds pages too (the abstain pick weighs them), but pruning leaves them whole.
-    kept = {slot for slot, score in zip(pool.slots, scores) if score > 0 or slot[1] == "mental_models"}
+    kept = {slot for slot, score in zip(pool.slots, scores) if score > 0}
     logger.info(f"[REFLECT {reflect_id}] Decision-orchestrated: kept {len(kept)}/{len(pool.slots)} evidence items.")
     return _keep_slots(tool_results, kept)
 
@@ -2539,7 +2552,7 @@ async def _pick_round(
     whole round, "none" lost its weight to the many candidates sharing the question's topic. None
     when the decision model fails: the round then goes on as if no pick was asked.
     """
-    pool = _evidence_pool(tool_results, tz)
+    pool = _evidence_pool(tool_results, tz, pages=True)
     head = _round_robin(pool)[:_PICK_FROM]
     if not head:
         return _PickedRound(tool_results=tool_results, nothing_answers=True, detail="nothing found: silent, no LLM")
@@ -2567,7 +2580,7 @@ async def _pick_round(
     )
     path = "settled: the writer words the answer" if pick.none < _ANSWER_AT else "unsure: the reflect LLM judges"
     return _PickedRound(
-        tool_results=_keep_slots(tool_results, kept),
+        tool_results=_keep_slots(tool_results, kept, pages=True),
         nothing_answers=False,
         none=pick.none,
         detail=f"none={pick.none:.2f}, kept {len(kept)} of {len(head)} offered: {path}",

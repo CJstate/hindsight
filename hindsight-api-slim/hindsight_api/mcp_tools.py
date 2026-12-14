@@ -957,7 +957,8 @@ def _apply_bank_tool_filtering(mcp: FastMCP, memory: MemoryEngine, config: MCPTo
         # tool called on one is still refused when it resolves its bank.
         bank_id = await _resolve_bank(config, None, knowledge=True)
         if not bank_id:
-            return lambda name: True
+            # No bank to read a filter from: everything, less the session tools while sessions are off.
+            return lambda name: get_config().enable_sessions or name not in _SESSION_TOOLS
         request_context = _get_request_context(config)
 
         # Knowledge tools are hidden when knowledge banks are off (checked per request, as the

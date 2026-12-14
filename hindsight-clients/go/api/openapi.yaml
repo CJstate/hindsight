@@ -4979,7 +4979,8 @@ paths:
           title: Offset
           type: integer
         style: form
-      - description: Keep the sessions last active from this ISO datetime (inclusive)
+      - description: "Keep the sessions last updated (new messages, a check, a settings\
+          \ change) from this ISO datetime (inclusive)"
         explode: true
         in: query
         name: start_date
@@ -4988,7 +4989,7 @@ paths:
           nullable: true
           type: string
         style: form
-      - description: Keep the sessions last active before this ISO datetime
+      - description: Keep the sessions last updated before this ISO datetime
         explode: true
         in: query
         name: end_date
@@ -18299,7 +18300,7 @@ components:
         turn_end:
           default: false
           description: "The assistant finished its turn after these messages: the\
-            \ turn is saved into memory (with `retain: turns`). Sent again with nothing\
+            \ turn is saved into memory (with `document` on). Sent again with nothing\
             \ new in between, it is the same turn end."
           title: Turn End
           type: boolean

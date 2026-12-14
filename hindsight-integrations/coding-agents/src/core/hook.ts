@@ -480,10 +480,6 @@ export async function runHook(
   const ev = readHookEvent(spec.harness);
   if (!ev) return;
   if (spec.accept && !spec.accept(ev)) return;
-  // Claude Code's Code Mode fires the prompt hook again when background code settles, with the
-  // code's output as `prompt` and `source: "poll_event"`. Nobody typed it: recalling on it costs
-  // a turn, and syncing it stored command output as something the user said.
-  if (ev.source === "poll_event") return;
   const { prompt: rawPrompt, cwd: rawCwd, sessionId } = spec.parse(ev);
   if (spec.toolHook?.accept(ev)) {
     // Runs on every tool call, so it does nothing but hand over what a prompt hook stashed.
@@ -531,7 +527,10 @@ export async function runHook(
   // check starts while the agent reads its first files rather than at its first tool call; and a
   // note still waiting (written after the last tool call of the previous turn) goes out with it.
   let liveNotes: string | undefined;
-  if (isLive(cfg, spec.harness) && sessionId) {
+  // Not on Claude Code's `source: "poll_event"` prompt (Code Mode firing the hook again when
+  // background code settles, with the code's output as `prompt`): syncing it stored command output
+  // as something the user said.
+  if (isLive(cfg, spec.harness) && sessionId && ev.source !== "poll_event") {
     const transcriptPath = (ev as { transcript_path?: unknown }).transcript_path;
     startSync(spec.harness, {
       session_id: sessionId,

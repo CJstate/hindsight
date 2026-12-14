@@ -151,7 +151,7 @@ def _fresh_config(monkeypatch):
 async def test_sessions_are_off_by_default_routes_answer_404_and_mcp_tools_refuse(memory, monkeypatch):
     from hindsight_api.api import create_app
     from hindsight_api.config import clear_config_cache
-    from hindsight_api.mcp_tools import _ToolError, _list_sessions
+    from hindsight_api.mcp_tools import _list_sessions, _ToolError
 
     monkeypatch.delenv("HINDSIGHT_API_ENABLE_SESSIONS")
     clear_config_cache()
@@ -1418,9 +1418,11 @@ async def test_search_finds_turns_by_their_words_with_hatchery_filters(memory, r
     assert not found.more and all(h.score > 0 for h in found.hits)
     assert found.hits[0].snippet.startswith("The invoice rounding uses floor")
 
-    only = lambda **kw: s.search(
-        bank, TurnSearch(**{"query": "invoice rounding", "limit": 10, **kw}), request_context=request_context
-    )  # noqa: E731
+    def only(**kw):
+        return s.search(
+            bank, TurnSearch(**{"query": "invoice rounding", "limit": 10, **kw}), request_context=request_context
+        )
+
     assert {(h.session_id, h.seq) for h in (await only(session_ids=["b"])).hits} == {("b", 1)}
     assert {(h.session_id, h.seq) for h in (await only(role="user")).hits} == {("a", 1), ("b", 1)}
     assert (await only(start=datetime.now(timezone.utc) + timedelta(minutes=1))).hits == []
@@ -1489,9 +1491,7 @@ async def test_a_tool_output_kept_without_index_is_read_but_not_searched(memory,
 
 
 async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context, monkeypatch):
-    from hindsight_api.engine.sessions import service
-
-    monkeypatch.setattr(service, "RESEND_TURNS_KEPT", 0)
+    """The content goes at once, even in a session far under RESEND_TURNS_KEPT turns: only the ids stay."""
     _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
     submitted = _record_retains(memory, monkeypatch)
     bank, s = _bank(), memory.sessions
@@ -1503,6 +1503,8 @@ async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context,
     )
     assert _lines(submitted[0]["contents"][0])[1:] == [("user", "hello")]
     assert await _turns(memory, bank, "s1", request_context) == []
+    found = await s.search(bank, TurnSearch(query="hello", limit=10), request_context=request_context)
+    assert found.hits == []
     await s.append(bank, "s1", _req({"id": "2", "role": "user", "text": "after"}), request_context=request_context)
     page = await s.read_turns(bank, "s1", request_context=request_context)
     assert [(t.seq, t.content) for t in page.items] == [(2, "after")]  # numbering goes on
@@ -1513,7 +1515,7 @@ async def test_drop_saved_turns_deletes_them_once_saved(memory, request_context,
 async def test_a_batch_resent_after_its_turns_were_saved_and_dropped_is_not_stored_again(
     memory, request_context, monkeypatch
 ):
-    """The latest saved turns stay (RESEND_TURNS_KEPT), so a retry after a lost response finds them."""
+    """The latest saved turns keep their ids (RESEND_TURNS_KEPT), so a retry after a lost response finds them."""
     _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
     submitted = _record_retains(memory, monkeypatch)
     bank, s = _bank(), memory.sessions

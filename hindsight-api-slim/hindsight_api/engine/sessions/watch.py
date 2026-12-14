@@ -221,9 +221,21 @@ def _clip(s: str, n: int) -> str:
     return s if len(s) <= n else s[:n] + CUT_MARK
 
 
-def step_of(kind: str, role: str, event: dict[str, Any]) -> Step | None:
+class Event(BaseModel):
+    """One thing a message holds, as the watcher reads it: what was said, a tool call, a tool result."""
+
+    kind: Literal["message", "tool_call", "tool_result", "turn_end"]
+    role: str = ""
+    text: str = ""
+    call_id: str = ""
+    tool: str = ""
+    input: dict[str, Any] = Field(default_factory=dict)
+    is_error: bool = False
+
+
+def step_of(event: Event) -> Step | None:
     """One session event as a watcher step, or None when the watcher does not read it."""
-    text = str(event.get("text") or "")
+    kind, role, text = event.kind, event.role, event.text
     if kind == "message":
         if role == "user":
             return Step(kind="ask", text=_clip(text, 4000))
@@ -231,20 +243,9 @@ def step_of(kind: str, role: str, event: dict[str, Any]) -> Step | None:
             return Step(kind="say", text=_clip(text, 3000))
         return None
     if kind == "tool_call":
-        raw = event.get("input")
-        return Step(
-            kind="tool",
-            id=str(event.get("call_id") or ""),
-            tool=str(event.get("tool") or ""),
-            input=raw if isinstance(raw, dict) else {},
-        )
+        return Step(kind="tool", id=event.call_id, tool=event.tool, input=event.input)
     if kind == "tool_result":
-        return Step(
-            kind="result",
-            id=str(event.get("call_id") or ""),
-            text=_clip(text, RESULT_CAP),
-            error=bool(event.get("is_error")),
-        )
+        return Step(kind="result", id=event.call_id, text=_clip(text, RESULT_CAP), error=event.is_error)
     if kind == "turn_end":
         return Step(kind="end")
     return None

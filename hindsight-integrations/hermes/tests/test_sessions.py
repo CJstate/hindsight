@@ -116,6 +116,25 @@ def test_a_server_without_sessions_falls_back_to_the_per_turn_retain(provider, s
     assert len(fake.retains) == 1
 
 
+def test_with_live_session_off_nothing_reaches_the_sessions_endpoint(provider, server):
+    """The default: the tool hook passes results through, and the turn is retained per turn as before."""
+    instance, fake = provider({"api_url": server.url, "bank_id": "team"})
+    instance.on_turn_start(1, "hello")
+    assert instance.on_tool_result("terminal", {"command": "ls"}, "pay.py", tool_call_id="c1") is None
+    instance.sync_turn("hello", "hi")
+    instance.shutdown()
+    assert server.bodies == [] and len(fake.retains) == 1
+
+
+def test_a_turn_whose_session_send_fails_is_retained_per_turn(provider, server):
+    server.status = 500
+    instance, fake = _session_provider(provider, server)
+    instance.on_turn_start(1, "hello")
+    instance.sync_turn("hello", "hi")
+    instance.shutdown()
+    assert len(fake.retains) == 1
+
+
 def test_tool_calls_stream_mid_turn_and_notes_ride_on_the_result_without_waiting(provider, server):
     instance, _ = _session_provider(provider, server)
     instance.on_turn_start(1, "Fix the rounding")

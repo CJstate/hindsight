@@ -615,13 +615,13 @@ func (r ApiListSessionsRequest) Offset(offset int32) ApiListSessionsRequest {
 	return r
 }
 
-// Keep the sessions last active from this ISO datetime (inclusive)
+// Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)
 func (r ApiListSessionsRequest) StartDate(startDate string) ApiListSessionsRequest {
 	r.startDate = &startDate
 	return r
 }
 
-// Keep the sessions last active before this ISO datetime
+// Keep the sessions last updated before this ISO datetime
 func (r ApiListSessionsRequest) EndDate(endDate string) ApiListSessionsRequest {
 	r.endDate = &endDate
 	return r

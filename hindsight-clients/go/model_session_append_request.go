@@ -21,7 +21,7 @@ var _ MappedNullable = &SessionAppendRequest{}
 type SessionAppendRequest struct {
 	Messages []SessionMessage `json:"messages,omitempty"`
 	State NullableSessionState `json:"state,omitempty"`
-	// The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.
+	// The assistant finished its turn after these messages: the turn is saved into memory (with `document` on). Sent again with nothing new in between, it is the same turn end.
 	TurnEnd *bool `json:"turn_end,omitempty"`
 	AckedThought NullableInt32 `json:"acked_thought,omitempty"`
 	Session NullableSessionOptions `json:"session,omitempty"`

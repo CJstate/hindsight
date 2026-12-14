@@ -703,8 +703,9 @@ describe("every client-building entrypoint forwards observationScopes and apiHea
   it("has no client construction without the configured apiHeaders", () => {
     const dropped = sourceFiles(SRC).filter((rel) => {
       const src = readFileSync(join(SRC, rel), "utf8");
-      // A call opens its options on the same line; the doc comments that name it write `({...})`.
-      const builds = (src.match(/(new HindsightClient|makeClient)\(\{\n/g) ?? []).length;
+      // A call's options start after whitespace (a newline, or a space on one line); the doc
+      // comments that name it write `({...})`. Matching only a newline missed a one-line call.
+      const builds = (src.match(/(new HindsightClient|makeClient)\(\{\s/g) ?? []).length;
       return builds > 0 && (src.match(/headers: cfg\.apiHeaders/g) ?? []).length < builds;
     });
     expect(dropped).toEqual([]);

@@ -2414,7 +2414,7 @@ DEFAULT_SESSION_CHECK_QUIET_MS = 1000
 DEFAULT_SESSION_CHECK_MAX_WAIT_MS = 3000
 # A session quiet this long is idle: its unsaved turns are saved (a client that stopped mid-turn).
 DEFAULT_SESSION_IDLE_MS = 600_000
-# A session with `retain: turns` is saved into its document once this many turns have ended since the
+# A session with `document` on is saved into its document once this many turns have ended since the
 # last save (and when it goes idle). Each save appends to the document and re-chunks it, so saving
 # every turn paid that for every reply.
 DEFAULT_SESSION_SAVE_EVERY_TURNS = 10

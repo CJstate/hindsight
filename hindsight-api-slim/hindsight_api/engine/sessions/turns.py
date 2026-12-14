@@ -34,6 +34,9 @@ from .models import SessionSearchHit, SessionTurn
 
 _TURN = TypeAdapter(SessionTurn)
 # Words around a hit, as Hatchery's search_sessions shows them (~32 tokens).
+# The role of a turn whose content was dropped once saved; only its message_id is left (see drop_up_to).
+DROPPED_ROLE = "dropped"
+
 _SNIPPET_WORDS = 32
 _SNIPPET_CHARS = 240
 # The most matches native search ranks, newest first (see PostgresTurnStore.search).
@@ -87,10 +90,14 @@ class TurnStore(ABC):
         """Turns whose text matches, best (BM25) first."""
 
     @abstractmethod
-    async def delete_up_to(self, bank_id: str, session_id: str, seq: int) -> None: ...
+    async def drop_up_to(self, bank_id: str, session_id: str, seq: int, *, ids_kept: int) -> None:
+        """Remove the turns up to ``seq``. The last ``ids_kept`` of them stay as bare rows holding only
+        their ``message_id`` (role ``DROPPED_ROLE``, no content, never read or found), so a resent
+        message is still known by its id: a client resends its last unacknowledged batch."""
 
     @abstractmethod
-    async def delete_session(self, bank_id: str, session_id: str) -> None: ...
+    async def delete_session(self, conn: Any, bank_id: str, session_id: str) -> None:
+        """Delete the session's turns inside the caller's transaction (``conn``), as ``append`` joins it."""
 
     @abstractmethod
     async def bank_deleted(self, bank_id: str) -> None:
@@ -196,7 +203,7 @@ class PostgresTurnStore(TurnStore):
             rows = await conn.fetch(
                 f"""
                 SELECT seq, role, created_at, text, data FROM {fq_table("session_turns")}
-                WHERE bank_id = $1 AND session_id = $2 AND seq >= $3{upper}
+                WHERE bank_id = $1 AND session_id = $2 AND seq >= $3{upper} AND role <> '{DROPPED_ROLE}'
                 ORDER BY seq LIMIT ${len(args)}
                 """,
                 *args,
@@ -333,22 +340,30 @@ class PostgresTurnStore(TurnStore):
         ]
         return TurnSearchResult(hits=hits[: search.limit], more=len(hits) > search.limit)
 
-    async def delete_up_to(self, bank_id: str, session_id: str, seq: int) -> None:
+    async def drop_up_to(self, bank_id: str, session_id: str, seq: int, *, ids_kept: int) -> None:
         backend = await self._backend()
-        async with acquire_with_retry(backend) as conn:
+        async with acquire_with_retry(backend) as conn, conn.transaction():
             await conn.execute(
                 f"DELETE FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2 AND seq <= $3",
+                bank_id,
+                session_id,
+                seq - ids_kept,
+            )
+            # A pg_search column is generated from ``text``; Oracle has none (see append).
+            vector = conn.backend_type != "oracle" and _search_vector_sql("text") is not None
+            await conn.execute(
+                f"UPDATE {fq_table('session_turns')} SET role = '{DROPPED_ROLE}', text = NULL, data = '{{}}'"
+                + (", search_vector = NULL" if vector else "")
+                + f" WHERE bank_id = $1 AND session_id = $2 AND seq <= $3 AND role <> '{DROPPED_ROLE}'",
                 bank_id,
                 session_id,
                 seq,
             )
 
-    async def delete_session(self, bank_id: str, session_id: str) -> None:
-        backend = await self._backend()
-        async with acquire_with_retry(backend) as conn:
-            await conn.execute(
-                f"DELETE FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
-            )
+    async def delete_session(self, conn: Any, bank_id: str, session_id: str) -> None:
+        await conn.execute(
+            f"DELETE FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
+        )
 
     async def bank_deleted(self, bank_id: str) -> None:
         # Nothing to do: session_turns references banks ON DELETE CASCADE.

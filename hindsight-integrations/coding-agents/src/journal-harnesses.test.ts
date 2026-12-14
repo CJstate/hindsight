@@ -236,13 +236,6 @@ describe("ZCode prompt hook", () => {
     ]);
   });
 
-  it("writes nothing for code output delivered as a prompt (Claude Code's Code Mode)", async () => {
-    await runPrompt('<event kind="repl-eval"><result>{ ls: [ "docs" ] }</result></event>', {
-      source: "poll_event",
-    });
-    expect(readJournalTranscript(journalPath("zcode", sessionId))).toEqual([]);
-  });
-
   it("writes nothing when the kill switch is set", async () => {
     rawConfig = { autoSeed: false, disabled: true };
     await runPrompt("we use zod for validation");

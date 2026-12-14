@@ -117,7 +117,7 @@ MIN_QUOTE_SCORE = 3
 # turns since the turn table: about two per tool call (the call and its output); it was 300 saved
 # lines, one per tool call.
 SAVE_AT_TURNS = 600
-# Saved turns that drop_saved_turns keeps, so a resent batch is still found by its ids.
+# Saved turns whose ids drop_saved_turns keeps (content dropped), so a resent batch is still found by its ids.
 RESEND_TURNS_KEPT = 200
 # The most turns one save writes; a save that leaves more queues the next one.
 SAVE_MAX_TURNS = 2000
@@ -228,34 +228,24 @@ def _arguments(raw: str | dict[str, Any]) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {"arguments": raw[:MAX_EVENT_TEXT]}
 
 
-class _Event(BaseModel):
-    """One thing a message holds, as the watcher reads it: what was said, a tool call, a tool result."""
-
-    kind: str
-    payload: dict[str, Any]
-
-
-def _events_of(m: SessionMessage) -> list[_Event]:
+def _events_of(m: SessionMessage) -> list[W.Event]:
     """A message as the watcher reads it: what was said, each tool call, each tool result."""
     text = _text_of(m.content)
     if m.role == "tool":
-        payload: dict[str, Any] = {"role": "tool", "call_id": m.tool_call_id or "", "text": text}
-        if m.is_error:
-            payload["is_error"] = True
-        return [_Event(kind="tool_result", payload=payload)]
-    out: list[_Event] = []
+        return [
+            W.Event(kind="tool_result", role="tool", call_id=m.tool_call_id or "", text=text, is_error=bool(m.is_error))
+        ]
+    out: list[W.Event] = []
     if text.strip():
-        out.append(_Event(kind="message", payload={"role": m.role, "text": text}))
+        out.append(W.Event(kind="message", role=m.role, text=text))
     for c in m.tool_calls or []:
         out.append(
-            _Event(
+            W.Event(
                 kind="tool_call",
-                payload={
-                    "role": "assistant",
-                    "tool": c.function.name,
-                    "call_id": c.id,
-                    "input": _arguments(c.function.arguments),
-                },
+                role="assistant",
+                tool=c.function.name,
+                call_id=c.id,
+                input=_arguments(c.function.arguments),
             )
         )
     return out
@@ -672,13 +662,12 @@ class SessionService:
                 if (turn := _turn_of(m, last_seq + 1, at)) is not None:
                     last_seq += 1
                     turns.append(turn)
-                for event in _events_of(m):
-                    kind = event.kind
-                    payload = sanitize_value(event.payload)
-                    if settings.thoughts and (step := W.step_of(kind, payload["role"], payload)) is not None:
+                for raw_event in _events_of(m):
+                    event = W.Event.model_validate(sanitize_value(raw_event.model_dump()))
+                    if settings.thoughts and (step := W.step_of(event)) is not None:
                         passed += W.read_step(state, step, seq=last_seq, at=at.isoformat())
-                    if kind == "message" and payload["role"] == "assistant":
-                        for n, fb in thought_feedback(payload["text"]).items():
+                    if event.kind == "message" and event.role == "assistant":
+                        for n, fb in thought_feedback(event.text).items():
                             if n not in feedback or fb.verdict == "used":
                                 feedback[n] = fb
             await self.turns.append(conn, bank_id, session_id, turns, index_tool_output=settings.index_tool_output)
@@ -1522,10 +1511,12 @@ class SessionService:
             # Read again: a PATCH may have turned it on or off while the retain was submitted.
             drop = _settings_of(None, conn.parse_json(current["settings"])).drop_saved_turns
         if drop:
-            # The latest saved turns stay: a client resends its last unacknowledged batch (the
-            # coding-agents plugin: at most 200 messages), and the turn store finds a resent message
-            # by its id. Deleted, it would be stored and saved a second time.
-            await self.turns.delete_up_to(bank_id, session_id, plan.to_seq - RESEND_TURNS_KEPT)
+            # The latest saved turns keep their message ids, with no content: a client resends its
+            # last unacknowledged batch (the coding-agents plugin: at most 200 messages), and the
+            # turn store finds a resent message by its id. Deleted, it would be stored and saved a
+            # second time. Keeping the whole turns instead (as at first) left drop_saved_turns
+            # dropping nothing in any session under 200 turns.
+            await self.turns.drop_up_to(bank_id, session_id, plan.to_seq, ids_kept=RESEND_TURNS_KEPT)
         return _now() if left else None
 
     # ------------------------------------------------------------------ reads
@@ -1675,8 +1666,8 @@ class SessionService:
         end: datetime | None = None,
         request_context: RequestContext,
     ) -> SessionListResponse:
-        """The bank's sessions, most recently active first. ``start`` / ``end`` keep the ones last
-        active in that window."""
+        """The bank's sessions, most recently updated first (new messages, a finished check, a settings
+        change). ``start`` / ``end`` keep the ones last updated in that window."""
         engine = self._engine
         await self._authorize(bank_id, request_context, read=BankReadOperation.LIST_SESSIONS)
         await engine._require_bank_exists(bank_id)  # 404, not an empty page, like the other bank reads
@@ -1684,8 +1675,10 @@ class SessionService:
         where = "bank_id = $1"
         args: list[Any] = [bank_id]
         if q:
-            args.append(f"%{q.lower()}%")
-            where += f" AND (LOWER(session_id) LIKE ${len(args)}"
+            # % and _ in the text are matched as themselves, not as wildcards.
+            escaped = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            args.append(f"%{escaped}%")
+            where += f" AND (LOWER(session_id) LIKE ${len(args)} ESCAPE '\\'"
             # "#123" (or "123") also finds the session that got note 123: a note the agent showed
             # the user leads back to its conversation.
             if number := NOTE_SEARCH_RE.fullmatch(q.strip()):
@@ -1738,13 +1731,19 @@ class SessionService:
         engine = self._engine
         await self._authorize(bank_id, request_context, write=BankWriteOperation.DELETE_SESSION)
         backend = await engine._get_backend()
+        # One transaction: an append landing between separate deletes recreated the session at seq 1
+        # over its old turns (a key clash), and the turn delete after it wiped the new ones. Turns
+        # left without a session row are deleted too, before the 404.
         async with acquire_with_retry(backend) as conn:
-            status = await conn.execute(
-                f"DELETE FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
-            )
-            await conn.execute(
-                f"DELETE FROM {fq_table('session_moments')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
-            )
+            async with conn.transaction():
+                status = await conn.execute(
+                    f"DELETE FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
+                )
+                await conn.execute(
+                    f"DELETE FROM {fq_table('session_moments')} WHERE bank_id = $1 AND session_id = $2",
+                    bank_id,
+                    session_id,
+                )
+                await self.turns.delete_session(conn, bank_id, session_id)
         if status.endswith(" 0"):
             raise SessionNotFoundError(session_id)
-        await self.turns.delete_session(bank_id, session_id)

@@ -1396,12 +1396,17 @@ describe("runRetainHook with the live session on a session", () => {
     expect(ev.retry_until).toBeGreaterThan(before);
   });
 
-  it("streams to the session without the live session too: the session saves, no note is handed over", async () => {
+  it("without the live session, writes back as before and never opens a session", async () => {
     rawConfig = { autoInject: "reflect" };
-    syncAnswer = async () => ({ notes: ["K is 1024."], unsupported: false });
+    let synced = 0;
+    syncAnswer = async () => {
+      synced++;
+      return { notes: ["K is 1024."], unsupported: false };
+    };
     const { retain, makeClient } = stubClient();
     await runRetainHook(spec, makeClient);
-    expect(retain).not.toHaveBeenCalled();
+    expect(synced).toBe(0);
+    expect(retain).toHaveBeenCalledTimes(1);
     expect(written).toEqual([]);
   });
 

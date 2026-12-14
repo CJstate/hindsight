@@ -165,7 +165,7 @@ class SessionAppendRequest(BaseModel):
     turn_end: bool = Field(
         default=False,
         description="The assistant finished its turn after these messages: the turn is saved into memory "
-        "(with `retain: turns`). Sent again with nothing new in between, it is the same turn end.",
+        "(with `document` on). Sent again with nothing new in between, it is the same turn end.",
     )
     acked_thought: int | None = Field(
         default=None,

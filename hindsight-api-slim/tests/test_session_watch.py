@@ -9,7 +9,7 @@ from hindsight_api.engine.sessions import watch as W
 def _feed(state: W.WatchState, *events: tuple[str, str, dict]) -> list[W.Passed]:
     passed: list[W.Passed] = []
     for i, (kind, role, payload) in enumerate(events, start=1):
-        step = W.step_of(kind, role, payload)
+        step = W.step_of(W.Event(kind=kind, role=role, **payload))
         if step is not None:
             passed += W.read_step(state, step, i)
     return passed

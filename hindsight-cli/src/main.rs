@@ -1267,6 +1267,10 @@ enum SessionCommands {
         bank_id: String,
         /// Session ID
         session_id: String,
+
+        /// Skip confirmation prompt
+        #[arg(short = 'y', long)]
+        yes: bool,
     },
 }
 
@@ -2602,7 +2606,8 @@ fn run() -> Result<()> {
             SessionCommands::Delete {
                 bank_id,
                 session_id,
-            } => commands::session::delete(&client, &bank_id, &session_id, output_format),
+                yes,
+            } => commands::session::delete(&client, &bank_id, &session_id, yes, output_format),
         },
 
         // Chunk commands

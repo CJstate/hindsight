@@ -877,6 +877,10 @@ _SYSTEM_PROMPT_TAILS = {
 _SESSION_CONTEXT_TIMEOUT = 5.0
 
 
+# How long a tool result waits for its live-session send (see on_tool_result).
+_TOOL_RESULT_SEND_TIMEOUT_S = 2.0
+
+
 class HindsightMemoryProvider(MemoryProvider):
     """Hindsight long-term memory with knowledge graph and multi-strategy retrieval."""
 
@@ -2695,8 +2699,11 @@ class HindsightMemoryProvider(MemoryProvider):
         try:
             link.append(turn_messages(turn, self._session_turn, self._sent_calls), turn_end=True)
         except Exception as exc:
-            logger.warning("Hindsight session: turn not sent: %s", exc)
-        self._sent_calls = set()
+            # Not in the session: the turn is retained the old way instead of being lost.
+            logger.warning("Hindsight session: turn not sent, retaining it per turn: %s", exc)
+            return False
+        finally:
+            self._sent_calls = set()
         # A server without sessions said so on this append: the turn is retained the old way.
         return link.supported
 
@@ -2710,7 +2717,12 @@ class HindsightMemoryProvider(MemoryProvider):
         if link is None or not tool_call_id:
             return None
         try:
-            link.append(tool_call_messages(self._session_turn, tool_call_id, tool_name, args, result))
+            # Short: Hermes waits on this hook before the agent sees the result. A call not sent now
+            # still reaches the session with the turn's end.
+            link.append(
+                tool_call_messages(self._session_turn, tool_call_id, tool_name, args, result),
+                timeout=_TOOL_RESULT_SEND_TIMEOUT_S,
+            )
             self._sent_calls.add(tool_call_id)
             notes = link.pop_notes()
         except Exception as exc:

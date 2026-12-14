@@ -32,7 +32,7 @@ class SessionAppendRequest(BaseModel):
     """ # noqa: E501
     messages: Optional[Annotated[List[SessionMessage], Field(max_length=500)]] = None
     state: Optional[SessionState] = None
-    turn_end: Optional[StrictBool] = Field(default=False, description="The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.")
+    turn_end: Optional[StrictBool] = Field(default=False, description="The assistant finished its turn after these messages: the turn is saved into memory (with `document` on). Sent again with nothing new in between, it is the same turn end.")
     acked_thought: Optional[Annotated[int, Field(strict=True, ge=0)]] = None
     session: Optional[SessionOptions] = None
     __properties: ClassVar[List[str]] = ["messages", "state", "turn_end", "acked_thought", "session"]

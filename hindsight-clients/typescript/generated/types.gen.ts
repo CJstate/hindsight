@@ -8452,7 +8452,7 @@ export type SessionAppendRequest = {
   /**
    * Turn End
    *
-   * The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.
+   * The assistant finished its turn after these messages: the turn is saved into memory (with `document` on). Sent again with nothing new in between, it is the same turn end.
    */
   turn_end?: boolean;
   /**
@@ -14183,13 +14183,13 @@ export type ListSessionsData = {
     /**
      * Start Date
      *
-     * Keep the sessions last active from this ISO datetime (inclusive)
+     * Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)
      */
     start_date?: string | null;
     /**
      * End Date
      *
-     * Keep the sessions last active before this ISO datetime
+     * Keep the sessions last updated before this ISO datetime
      */
     end_date?: string | null;
   };

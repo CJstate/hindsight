@@ -8046,9 +8046,10 @@ def _register_routes(app: FastAPI):
         ] = 50,
         offset: int = Query(default=0, ge=0),
         start_date: str | None = Query(
-            None, description="Keep the sessions last active from this ISO datetime (inclusive)"
+            None,
+            description="Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)",
         ),
-        end_date: str | None = Query(None, description="Keep the sessions last active before this ISO datetime"),
+        end_date: str | None = Query(None, description="Keep the sessions last updated before this ISO datetime"),
         request_context: RequestContext = Depends(get_request_context),
     ):
         try:

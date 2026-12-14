@@ -7200,10 +7200,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Keep the sessions last active from this ISO datetime (inclusive)",
+              "description": "Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)",
               "title": "Start Date"
             },
-            "description": "Keep the sessions last active from this ISO datetime (inclusive)"
+            "description": "Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)"
           },
           {
             "name": "end_date",
@@ -7218,10 +7218,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Keep the sessions last active before this ISO datetime",
+              "description": "Keep the sessions last updated before this ISO datetime",
               "title": "End Date"
             },
-            "description": "Keep the sessions last active before this ISO datetime"
+            "description": "Keep the sessions last updated before this ISO datetime"
           },
           {
             "name": "authorization",
@@ -26011,7 +26011,7 @@
           "turn_end": {
             "type": "boolean",
             "title": "Turn End",
-            "description": "The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.",
+            "description": "The assistant finished its turn after these messages: the turn is saved into memory (with `document` on). Sent again with nothing new in between, it is the same turn end.",
             "default": false
           },
           "acked_thought": {

@@ -57,6 +57,8 @@ export interface RetainHookEventFields {
   cwd?: string;
   /** Dcode's materialized transcript may lag the just-finished assistant response. */
   lastAssistantMessage?: string;
+  /** The final reply for the live session only (autoInject "thoughts"); the write-back never reads it. */
+  reply?: string;
 }
 
 /** Read a harness's transcript file into normalized turns. Claude and Codex use different JSONL
@@ -86,6 +88,8 @@ export interface RetainHookSpec {
   readTranscript?: TranscriptReader;
   /** Harness-specific decoder for `lastAssistantMessage`. Defaults to identity. */
   readLastMessage?: LastMessageReader;
+  /** Decoder for `reply`, the live session's copy of the final reply. Defaults to identity. */
+  readReply?: LastMessageReader;
   /** Which client started the session, read from the transcript — gates `skipOriginators`. Only
    *  Codex records one (core/transcript-codex.ts). */
   originator?(transcriptPath: string): string | undefined;
@@ -325,7 +329,7 @@ export async function runRetainHook(
   if (!ev) return;
   if (spec.accept && !spec.accept(ev)) return;
   const parsed = spec.parse(ev);
-  const { sessionId, cwd: rawCwd, lastAssistantMessage } = parsed;
+  const { sessionId, cwd: rawCwd, lastAssistantMessage, reply } = parsed;
   const cwd = rawCwd || process.cwd();
   let transcriptPath = parsed.transcriptPath;
   let readTranscript = spec.readTranscript;
@@ -361,8 +365,8 @@ export async function runRetainHook(
   const bankId = resolved.bankId;
   if (cfg.disabled) return; // per-bank opt-out (banks.<id> override)
 
-  // A harness whose transcript the plugin reads streams the conversation into a Hindsight session
-  // (a server with sessions, core/session-sync.ts): the end of the turn goes to the session, and
+  // With autoInject "thoughts", a harness whose transcript the plugin reads streams the conversation
+  // into a Hindsight session (a server with sessions, core/session-sync.ts): the end of the turn goes to the session, and
   // the session saves the turn into this same `conversation:<session>` document — so nothing is
   // written back from here, and only usage is recorded (`retainSessions: false` reaches the session
   // as `document: false`, see sessionOptions; with no live session either there is nothing to stream).
@@ -374,7 +378,11 @@ export async function runRetainHook(
   if (
     SESSION_HARNESSES[spec.harness] &&
     sessionId &&
-    (live || cfg.retainSessions) &&
+    // Only in "thoughts" mode: every other mode writes back exactly as before sessions existed.
+    live &&
+    // A client the user excluded (`skipOriginators`, e.g. `codex exec`) is not streamed either: the
+    // session would save what the write-back below skips.
+    !(transcriptPath && cfg.skipOriginators.includes(spec.originator?.(transcriptPath) ?? "")) &&
     !sessionsUnsupported(sessionStateDir(sessionId))
   ) {
     await ensureDaemon(cfg, spec.harness, { waitMs: DAEMON_WAIT_RETAIN_MS });
@@ -387,9 +395,7 @@ export async function runRetainHook(
           session_id: sessionId,
           transcript_path: transcriptPath,
           cwd,
-          ...(lastAssistantMessage
-            ? { reply: spec.readLastMessage?.(lastAssistantMessage) ?? lastAssistantMessage }
-            : {}),
+          ...(reply ? { reply: spec.readReply?.(reply) ?? reply } : {}),
         },
         { cfg, bankId },
         true
@@ -403,9 +409,7 @@ export async function runRetainHook(
         session_id: sessionId,
         transcript_path: transcriptPath,
         cwd,
-        ...(lastAssistantMessage
-          ? { reply: spec.readLastMessage?.(lastAssistantMessage) ?? lastAssistantMessage }
-          : {}),
+        ...(reply ? { reply: spec.readReply?.(reply) ?? reply } : {}),
         turn_end: true,
         retry_until: Date.now() + STOP_RETRY_MS,
       });

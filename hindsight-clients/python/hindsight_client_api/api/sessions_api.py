@@ -1306,8 +1306,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
-        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
-        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1334,9 +1334,9 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
-        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :param start_date: Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)
         :type start_date: str
-        :param end_date: Keep the sessions last active before this ISO datetime
+        :param end_date: Keep the sessions last updated before this ISO datetime
         :type end_date: str
         :param authorization:
         :type authorization: str
@@ -1398,8 +1398,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
-        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
-        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1426,9 +1426,9 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
-        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :param start_date: Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)
         :type start_date: str
-        :param end_date: Keep the sessions last active before this ISO datetime
+        :param end_date: Keep the sessions last updated before this ISO datetime
         :type end_date: str
         :param authorization:
         :type authorization: str
@@ -1490,8 +1490,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
-        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
-        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last updated before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1518,9 +1518,9 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
-        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :param start_date: Keep the sessions last updated (new messages, a check, a settings change) from this ISO datetime (inclusive)
         :type start_date: str
-        :param end_date: Keep the sessions last active before this ISO datetime
+        :param end_date: Keep the sessions last updated before this ISO datetime
         :type end_date: str
         :param authorization:
         :type authorization: str

@@ -111,7 +111,9 @@ class SessionLink:
         self._lock = threading.Lock()
         self.supported = True
 
-    def append(self, messages: list[dict[str, Any]] | None = None, *, turn_end: bool = False) -> AppendResult:
+    def append(
+        self, messages: list[dict[str, Any]] | None = None, *, turn_end: bool = False, timeout: float | None = None
+    ) -> AppendResult:
         body = _AppendBody(
             messages=messages or [], acked_thought=self._acked, turn_end=turn_end or None, session=self._options
         )
@@ -120,7 +122,7 @@ class SessionLink:
         if self._api_key:
             req.add_header("Authorization", f"Bearer {self._api_key}")
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+            with urllib.request.urlopen(req, timeout=self._timeout if timeout is None else timeout) as resp:
                 reply = _AppendReply.model_validate_json(resp.read() or b"{}")
         except urllib.error.HTTPError as e:
             if e.code in (404, 405):

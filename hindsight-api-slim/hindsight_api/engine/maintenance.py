@@ -222,7 +222,7 @@ class MaintenanceLoop:
         sweep_on = cfg.retention_sweep_interval_seconds > 0
         audit_on = sweep_on and cfg.audit_log_retention_days > 0
         llm_on = sweep_on and cfg.llm_trace_enabled and cfg.llm_trace_retention_days > 0
-        sessions_on = sweep_on and cfg.session_retention_days > 0
+        sessions_on = sweep_on and cfg.enable_sessions and cfg.session_retention_days > 0
         mm_refresh_on = cfg.mental_model_refresh_tick_seconds > 0
         op_cleanup_on = cfg.operation_cleanup_interval_seconds > 0 and cfg.operation_retention_days > 0
         attachment_sweep_on = cfg.attachment_sweep_interval_seconds > 0
@@ -320,7 +320,8 @@ class MaintenanceLoop:
             await self._purge_expired("audit_log", "started_at", cfg.audit_log_retention_days)
         if cfg.llm_trace_enabled and cfg.llm_trace_retention_days > 0:
             await self._purge_expired("llm_requests", "started_at", cfg.llm_trace_retention_days)
-        if cfg.session_retention_days > 0:
+        # Only while sessions are on: with them off the tables are empty, and the sweep stays as it was.
+        if cfg.enable_sessions and cfg.session_retention_days > 0:
             await self._purge_expired("session_moments", "at", cfg.session_retention_days)
             await self._purge_expired("session_turns", "created_at", cfg.session_retention_days)
 

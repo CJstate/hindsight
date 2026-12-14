@@ -233,6 +233,17 @@ def bank_disposition_line(bank_profile: dict[str, Any]) -> str:
     return f"Disposition: {', '.join(traits)}\n{described}"
 
 
+# "What the code does ... is a state": on sdebench dedupe-amended (2026-11-23) a rule page answered
+# "the key is (email, updated), the most recent decision, superseding the 2026-11-18 rule": the
+# newest record was the commit holding the bug, read as a decision. Only the ``abstain`` reflect a
+# session check runs gets it, so a plain reflect's prompt stays as it was.
+_CODE_IS_STATE = (
+    " What the code does (a commit's diff, a description of how a function works now) is a state, never a"
+    " decision: it does not supersede a recorded decision, however recent; report it as code that departs"
+    " from the decision."
+)
+
+
 def build_system_prompt_for_tools(
     bank_profile: dict[str, Any],
     context: str | None = None,
@@ -245,6 +256,7 @@ def build_system_prompt_for_tools(
     answer_ready: bool = False,
     include_recall: bool = True,
     include_expand: bool = True,
+    abstain: bool = False,
 ) -> str:
     """
     Build the system prompt for tool-calling reflect agent.
@@ -268,6 +280,7 @@ def build_system_prompt_for_tools(
         include_recall: Whether recall is in the tool list. It is not when the fact types
             leave out world and experience facts, as a page refresh does.
         include_expand: Whether expand is in the tool list; its prompt lines go with it (#7257).
+        abstain: A session check's reflect: adds that what the code does never replaces a decision.
         budget: Search depth budget - "low", "mid", or "high". Controls exploration thoroughness.
         answer_as_document: Whether done() takes the answer as a markdown document, split into
             sections by its headings (see tools_schema's markdown document tool).
@@ -332,10 +345,8 @@ def build_system_prompt_for_tools(
             "",
             "When facts about the SAME facet conflict — counts, statuses, ownership, location, presence, etc. — the fact with the LATEST `mentioned_at` is authoritative. Later statements SUPERSEDE earlier ones. Do NOT average, sum, or favor an explicitly-dated fact over a more recent one. The one exception is a DECISION, below.",
             "",
-            # "What the code does ... is a state": on sdebench dedupe-amended (2026-11-23) a rule page
-            # answered "the key is (email, updated), the most recent decision, superseding the
-            # 2026-11-18 rule": the newest record was the commit holding the bug, read as a decision.
-            "A DECISION is different from a state. When the record holds a decision with its rationale (what was decided and why) and a later record changes the same thing WITHOUT stating a reason that overturns that decision (a refactor, a 'simplification', a cleanup, a performance change), the later record does NOT supersede the decision: report the decision as the standing one, and report the later change as a departure from it. Only a later record that itself decides, with its own rationale, replaces an earlier decision. Example: 'Invoices are due net-30; finance chose it for cash flow' (March) and 'cleanup: simplify billing config, terms = net-45' (May) → the rule is net-30; the May cleanup is a change that departed from it, NOT the rule. What the code does (a commit's diff, a description of how a function works now) is a state, never a decision: it does not supersede a recorded decision, however recent; report it as code that departs from the decision.",
+            "A DECISION is different from a state. When the record holds a decision with its rationale (what was decided and why) and a later record changes the same thing WITHOUT stating a reason that overturns that decision (a refactor, a 'simplification', a cleanup, a performance change), the later record does NOT supersede the decision: report the decision as the standing one, and report the later change as a departure from it. Only a later record that itself decides, with its own rationale, replaces an earlier decision. Example: 'Invoices are due net-30; finance chose it for cash flow' (March) and 'cleanup: simplify billing config, terms = net-45' (May) → the rule is net-30; the May cleanup is a change that departed from it, NOT the rule."
+            + (_CODE_IS_STATE if abstain else ""),
             "",
             "Example: three count facts come back:",
             "  - 'Team has 2 engineers' (mentioned_at=T1)",

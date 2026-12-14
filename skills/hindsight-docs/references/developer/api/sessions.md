@@ -720,7 +720,7 @@ await sdk.deleteSession({ client: apiClient, path: { bank_id: 'my-bank', session
 
 ```bash
 # Deletes the session. The document it saved stays: that is memory now.
-hindsight session delete my-bank "$SESSION_ID"
+hindsight session delete my-bank "$SESSION_ID" -y
 ```
 
 ### Go

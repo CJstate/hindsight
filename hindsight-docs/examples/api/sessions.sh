@@ -77,7 +77,7 @@ hindsight session list my-bank
 
 # [docs:sessions-delete]
 # Deletes the session. The document it saved stays: that is memory now.
-hindsight session delete my-bank "$SESSION_ID"
+hindsight session delete my-bank "$SESSION_ID" -y
 # [/docs:sessions-delete]
 
 

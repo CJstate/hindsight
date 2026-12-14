@@ -508,8 +508,19 @@ pub fn delete(
     client: &ApiClient,
     bank_id: &str,
     session_id: &str,
+    yes: bool,
     output_format: OutputFormat,
 ) -> Result<()> {
+    if !yes && output_format == OutputFormat::Pretty {
+        let message = format!(
+            "Are you sure you want to delete session '{}' (its turns and thoughts)? The document it saved stays. This cannot be undone.",
+            session_id
+        );
+        if !ui::prompt_confirmation(&message)? {
+            ui::print_info("Operation cancelled");
+            return Ok(());
+        }
+    }
     let result = client.delete_session(bank_id, session_id)?;
     if output_format == OutputFormat::Pretty {
         ui::print_success(&format!("Session '{}' deleted", session_id));

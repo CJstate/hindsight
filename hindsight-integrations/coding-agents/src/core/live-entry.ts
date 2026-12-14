@@ -82,6 +82,14 @@ export function startSync(harness: string, ev: LiveEvent): void {
  *  (or outside `optInOnly`) gets neither the notes nor a detached sync per tool call. */
 export function liveConfig(harness: string, cwd: string): { cfg: Config; bankId: string } | null {
   const base = loadConfig({ harness });
+  // The hook runs on every tool call of every Claude Code and Codex session, live or not. Nothing
+  // asks for "thoughts" anywhere (globally, per bank or per path): exit before working out the
+  // bank, which can run git, so a default install pays only for loading its config.
+  if (
+    base.autoInject !== "thoughts" &&
+    !JSON.stringify([base.banks, base.paths]).includes('"thoughts"')
+  )
+    return null;
   const derived = deriveBankIdOrSkip(base, cwd, harness);
   if (derived === null) return null;
   const resolved = applyBankConfig(base, derived, cwd);
@@ -106,7 +114,12 @@ export async function syncHarnessSession(
     cwd,
     dir: sessionStateDir(sessionId),
     bankId,
-    client: new HindsightClient({ apiUrl: cfg.apiUrl, apiToken: cfg.apiToken, bank: bankId }),
+    client: new HindsightClient({
+      apiUrl: cfg.apiUrl,
+      apiToken: cfg.apiToken,
+      headers: cfg.apiHeaders,
+      bank: bankId,
+    }),
     eventsOf,
     options: () =>
       sessionOptions({
