@@ -68,6 +68,11 @@ class TurnStore(ABC):
         the session's ``last_seq`` commit together; a store elsewhere ignores it."""
 
     @abstractmethod
+    async def stored_ids(self, conn: Any, bank_id: str, session_id: str, message_ids: list[str]) -> set[str]:
+        """Which of these message ids the session already holds a turn for: a retried append resends
+        its messages, and each is stored once. ``conn`` as in ``append``."""
+
+    @abstractmethod
     async def read(
         self, bank_id: str, session_id: str, *, from_seq: int, to_seq: int | None, limit: int
     ) -> list[SessionTurn]:
@@ -139,8 +144,8 @@ class PostgresTurnStore(TurnStore):
     ) -> None:
         if not turns:
             return
-        columns = "bank_id, session_id, seq, role, created_at, text, data"
-        values = "$1, $2, $3, $4, $5, $6, $7::jsonb"
+        columns = "bank_id, session_id, seq, role, created_at, text, data, message_id"
+        values = "$1, $2, $3, $4, $5, $6, $7::jsonb, $8"
         # Oracle has no search_vector: its Oracle Text index reads ``text`` itself.
         # Typed: the capped-text expression names the bind three times, and octet_length is overloaded.
         vector = None if conn.backend_type == "oracle" else _search_vector_sql("$6::text")
@@ -150,8 +155,20 @@ class PostgresTurnStore(TurnStore):
         rows = []
         for t in turns:
             row = _to_row(t, index_tool_output)
-            rows.append((bank_id, session_id, t.seq, t.role, t.at, row.text, row.data))
+            rows.append((bank_id, session_id, t.seq, t.role, t.at, row.text, row.data, t.id))
         await conn.executemany(f"INSERT INTO {fq_table('session_turns')} ({columns}) VALUES ({values})", rows)
+
+    async def stored_ids(self, conn: Any, bank_id: str, session_id: str, message_ids: list[str]) -> set[str]:
+        if not message_ids:
+            return set()
+        rows = await conn.fetch(
+            f"SELECT message_id FROM {fq_table('session_turns')} "
+            "WHERE bank_id = $1 AND session_id = $2 AND message_id = ANY($3::text[])",
+            bank_id,
+            session_id,
+            message_ids,
+        )
+        return {r["message_id"] for r in rows}
 
     async def read(
         self, bank_id: str, session_id: str, *, from_seq: int, to_seq: int | None, limit: int

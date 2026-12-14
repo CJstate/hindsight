@@ -58,6 +58,7 @@ def _pg_upgrade() -> None:
             created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
             text          TEXT,
             data          JSONB NOT NULL DEFAULT '{{}}'::jsonb,
+            message_id    TEXT NOT NULL,
             search_vector tsvector,
             PRIMARY KEY (bank_id, session_id, seq),
             FOREIGN KEY (bank_id) REFERENCES {schema}banks(bank_id) ON DELETE CASCADE
@@ -68,6 +69,11 @@ def _pg_upgrade() -> None:
     # numbers are on create_session_turns_native_index, which the text-search reconcile uses too.
     create_session_turns_native_index(op.get_bind(), schema)
     op.execute(f"CREATE INDEX IF NOT EXISTS idx_session_turns_created ON {schema}session_turns (created_at)")
+    # A message sent again (a retry after a lost response) is found here and stored once. The ids
+    # used to be a list on the sessions row, rewritten in full (up to 2000 ids) on every append.
+    op.execute(
+        f"CREATE UNIQUE INDEX IF NOT EXISTS idx_session_turns_message ON {schema}session_turns (bank_id, session_id, message_id)"
+    )
     op.execute(
         f"""
         CREATE TABLE IF NOT EXISTS {schema}session_moments (
@@ -119,6 +125,7 @@ def _oracle_upgrade() -> None:
             created_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
             text       CLOB,
             data       CLOB DEFAULT '{}' NOT NULL CONSTRAINT session_turns_data_json CHECK (data IS JSON),
+            message_id VARCHAR2(512) NOT NULL,
             CONSTRAINT pk_session_turns PRIMARY KEY (bank_id, session_id, seq),
             CONSTRAINT fk_session_turns_bank FOREIGN KEY (bank_id) REFERENCES banks(bank_id) ON DELETE CASCADE
         )
@@ -131,6 +138,9 @@ def _oracle_upgrade() -> None:
         -955,
     )
     _oracle_execute_ignoring("CREATE INDEX idx_session_turns_created ON session_turns (created_at)", -955)
+    _oracle_execute_ignoring(
+        "CREATE UNIQUE INDEX idx_session_turns_message ON session_turns (bank_id, session_id, message_id)", -955
+    )
     _oracle_execute_ignoring(
         """
         CREATE TABLE session_moments (

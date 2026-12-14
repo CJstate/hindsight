@@ -8,8 +8,6 @@ piece while it happens, and that may get thoughts back from Hindsight's memory w
 - the document the conversation is saved into; the turns themselves are rows of ``session_turns``,
   numbered by ``seq``: ``last_seq`` is the last one stored, ``saved_seq`` the last one saved into the
   document.
-- ``seen_ids``: the ids of the latest messages, so an append retried after a lost response stores
-  nothing twice.
 - ``watch_state``: the watcher's running state (the request, the last steps, what it already said),
   and ``request_file``: the file the request points to ("Read JOB.md and do what it says"), in its own
   column because it is the largest part of that state and rarely changes, so an append need not
@@ -64,7 +62,6 @@ def _pg_upgrade() -> None:
             metadata         JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             watch_state      JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             request_file     TEXT,
-            seen_ids         JSONB NOT NULL DEFAULT '[]'::jsonb,
             outcomes         JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             message_count    INTEGER NOT NULL DEFAULT 0,
             last_seq         BIGINT NOT NULL DEFAULT 0,
@@ -120,7 +117,6 @@ def _oracle_upgrade() -> None:
             metadata         CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_metadata_json CHECK (metadata IS JSON),
             watch_state      CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_watch_state_json CHECK (watch_state IS JSON),
             request_file     CLOB,
-            seen_ids         CLOB DEFAULT '[]' NOT NULL CONSTRAINT sessions_seen_ids_json CHECK (seen_ids IS JSON),
             outcomes         CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_outcomes_json CHECK (outcomes IS JSON),
             message_count    NUMBER(10) DEFAULT 0 NOT NULL,
             last_seq         NUMBER(19) DEFAULT 0 NOT NULL,

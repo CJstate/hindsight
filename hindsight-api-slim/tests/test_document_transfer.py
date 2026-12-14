@@ -3327,14 +3327,13 @@ async def _seed_session(memory, bank_id: str, session_id: str, document_id: str)
         await conn.execute(
             f"""
             INSERT INTO {fq_table("sessions")}
-                (bank_id, session_id, document_id, last_seq, saved_seq, seen_ids, outcomes, verdicts, message_count,
+                (bank_id, session_id, document_id, last_seq, saved_seq, outcomes, verdicts, message_count,
                  thought_count, acked_thought, last_thought_number, save_plan, checking_since, pending_since)
-            VALUES ($1, $2, $3, 3, 2, $4::jsonb, $5::jsonb, $6::jsonb, 3, 1, 1, 7, $7::jsonb, now(), now())
+            VALUES ($1, $2, $3, 3, 2, $4::jsonb, $5::jsonb, 3, 1, 1, 7, $6::jsonb, now(), now())
             """,
             bank_id,
             session_id,
             document_id,
-            json.dumps(["e1", "e2", "e3"]),
             json.dumps({"thought": 1}),
             json.dumps({"used": 1}),
             json.dumps({"to_seq": 3, "operation_id": str(uuid.uuid4())}),
@@ -3417,7 +3416,6 @@ async def test_sessions_survive_a_bank_copy_without_their_work_in_flight(memory,
             target, TurnSearch(query="flight", limit=5), request_context=request_context
         )
         assert [(h.session_id, h.seq) for h in found.hits] == [("s1", 3)]
-        assert json.loads(session["seen_ids"]) == ["e1", "e2", "e3"]
         detail = await memory.sessions.get(target, "s1", request_context=request_context)
         assert [(n.number, n.text) for n in detail.thoughts] == [(7, "Ivan prefers aisle seats.")]
         assert (detail.outcomes, detail.verdicts) == ({"thought": 1}, {"used": 1})

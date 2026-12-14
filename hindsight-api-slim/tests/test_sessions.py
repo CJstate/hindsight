@@ -81,7 +81,6 @@ def _edit(n: str, new_text: str) -> tuple[dict, dict, dict]:
 
 
 _JSON_COLUMNS = {
-    "seen_ids",
     "checks",
     "watch_state",
     "save_plan",
@@ -231,7 +230,6 @@ async def test_append_takes_each_message_once_and_a_retry_stores_nothing_twice(m
         ("assistant", "hello"),
         ("user", "next"),
     ]
-    assert await _column(memory, bank, "s1", "seen_ids") == ["a", "b", "c"]
     summary = await s.get(bank, "s1", request_context=request_context)
     assert summary.message_count == 3 and summary.unsaved_turns == 3 and summary.saved_turns == 0
     assert summary.turn_count == 3
@@ -1903,3 +1901,17 @@ async def test_a_session_cannot_be_named_search_since_that_path_is_the_search_ro
     url = f"/v1/default/banks/{_bank()}/sessions/search/events"
     r = await api_client.post(url, json={"messages": [{"id": "a", "role": "user", "content": "hi"}]})
     assert r.status_code == 400 and "reserved" in r.json()["detail"]
+
+
+async def test_an_append_sent_again_stores_nothing_twice_and_leaves_the_watcher_state_alone(memory, request_context):
+    """A retry after a lost response: the turn store finds the messages by id. The session row is
+    written on every append; its watcher state only when it changed."""
+    bank = f"retry-{uuid.uuid4().hex[:8]}"
+    s = memory.sessions
+    batch = _req({"id": "a", "role": "user", "text": "hi"}, {"id": "b", "role": "assistant", "text": "hello"})
+    await s.append(bank, "s1", batch, request_context=request_context)
+    state = await _column(memory, bank, "s1", "watch_state")
+    await s.append(bank, "s1", batch, request_context=request_context)
+    assert await _turns(memory, bank, "s1", request_context) == [("user", "hi"), ("assistant", "hello")]
+    assert (await s.get(bank, "s1", request_context=request_context)).message_count == 2
+    assert await _column(memory, bank, "s1", "watch_state") == state

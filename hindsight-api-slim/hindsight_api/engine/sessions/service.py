@@ -119,9 +119,6 @@ MIN_QUOTE_SCORE = 3
 SAVE_AT_TURNS = 600
 # The most turns one save writes; a save that leaves more queues the next one.
 SAVE_MAX_TURNS = 2000
-# The ids of the latest messages, kept so a retried append stores nothing twice. A client resends
-# at most its last unacknowledged batch (the coding-agents plugin: 200 messages), so this covers it.
-SEEN_IDS_KEPT = 2000
 # The moments a session keeps a short record of (checked or set aside, how each ended), newest last.
 RECENT_CHECKS = 200
 # How the agent tells the user about a note (the clients ask for these exact lines, naming the note
@@ -602,6 +599,17 @@ class SessionService:
 
     # ------------------------------------------------------------------ append
 
+    @staticmethod
+    async def _last_message_id(conn: Any, bank_id: str, session_id: str, last_seq: int) -> str:
+        """The id of the session's last stored message: a turn end sent with no messages ends it."""
+        found = await conn.fetchval(
+            f"SELECT message_id FROM {fq_table('session_turns')} WHERE bank_id = $1 AND session_id = $2 AND seq = $3",
+            bank_id,
+            session_id,
+            last_seq,
+        )
+        return found or ""
+
     async def append(
         self,
         bank_id: str,
@@ -635,7 +643,7 @@ class SessionService:
             )
             row = await conn.fetchrow(
                 f"""
-                SELECT settings, metadata, watch_state, request_file, seen_ids, verdicts, acked_thought, checking_since,
+                SELECT settings, metadata, watch_state, request_file, verdicts, acked_thought, checking_since,
                        last_turn_end, turns_since_save, last_seq, saved_seq
                 FROM {fq_table("sessions")}
                 WHERE bank_id = $1 AND session_id = $2
@@ -652,12 +660,13 @@ class SessionService:
             state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
             state.request_file = row["request_file"] or ""
             request_file = state.request_file
+            loaded_state = state.model_dump_json()
             last_seq = int(row["last_seq"])
-            seen_ids: list[str] = conn.parse_json(row["seen_ids"]) or []
             at = _now()
 
-            # A retried append resends messages already taken: find them by id.
-            seen = set(seen_ids)
+            # A retried append resends messages already taken: the turn store finds them by id. A system
+            # message makes no turn, so a resent one is read again; the watcher skips system messages.
+            seen = await self.turns.stored_ids(conn, bank_id, session_id, [m.id for m in request.messages])
             fresh: list[SessionMessage] = []
             for m in request.messages:
                 if m.id not in seen:
@@ -687,7 +696,11 @@ class SessionService:
             turns_since_save = int(row["turns_since_save"])
             last_turn_end = row["last_turn_end"]
             if request.turn_end:
-                ended = request.messages[-1].id if request.messages else (seen_ids[-1] if seen_ids else "")
+                ended = (
+                    request.messages[-1].id
+                    if request.messages
+                    else await self._last_message_id(conn, bank_id, session_id, last_seq)
+                )
                 if ended != last_turn_end:
                     last_turn_end = ended
                     turns_since_save += 1
@@ -712,8 +725,8 @@ class SessionService:
             await conn.execute(
                 f"""
                 UPDATE {fq_table("sessions")}
-                SET watch_state = $3::jsonb, settings = $4::jsonb, metadata = $5::jsonb,
-                    last_seq = $6, seen_ids = $7::jsonb,
+                SET watch_state = CASE WHEN $7 = 1 THEN $3::jsonb ELSE watch_state END,
+                    settings = $4::jsonb, metadata = $5::jsonb, last_seq = $6,
                     request_file = CASE WHEN $8 = 1 THEN $15 ELSE request_file END,
                     message_count = message_count + $9, acked_thought = $10,
                     verdicts = $11::jsonb, turns_since_save = $12, last_turn_end = $13,
@@ -728,8 +741,11 @@ class SessionService:
                 settings.model_dump_json(),
                 json.dumps(metadata),
                 last_seq,
-                json.dumps((seen_ids + [m.id for m in fresh])[-SEEN_IDS_KEPT:]),
-                # Written only when it changed: an unchanged large value keeps its stored copy.
+                # The watcher's state and the request file are written only when they changed: the
+                # row is updated on every append, and an unchanged value keeps its stored copy. The
+                # ids of the latest 2000 messages used to be rewritten here too (~80 KB an append);
+                # the turn store now finds a resent message by its id.
+                1 if state.model_dump_json() != loaded_state else 0,
                 1 if state.request_file != request_file else 0,
                 len(fresh),
                 acked,
@@ -1556,7 +1572,7 @@ class SessionService:
                 SELECT {self._summary_columns(conn)}, {_json_text(conn, "watch_state", "goal")} AS goal,
                        {_json_part(conn, "watch_state", "files")} AS files,
                        turns_since_save, last_turn_end,
-                       (SELECT {_json_text(conn, "t.data", "id")} FROM {fq_table("session_turns")} t
+                       (SELECT t.message_id FROM {fq_table("session_turns")} t
                         WHERE t.bank_id = $1 AND t.session_id = $2 AND t.seq = s.last_seq) AS last_id
                 FROM {fq_table("sessions")} s WHERE bank_id = $1 AND session_id = $2
                 """,
