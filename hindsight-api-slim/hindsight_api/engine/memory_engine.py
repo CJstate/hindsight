@@ -12101,6 +12101,7 @@ class MemoryEngine(MemoryEngineInterface):
                     )
                     deleted = _deleted_doc.deleted
                     file_storage_key = _deleted_doc.file_storage_key
+
                     # Its retain runs, and every run that created or consumed one of its memories,
                     # consolidation included.
                     if deleted and delete_traces:
@@ -12922,6 +12923,7 @@ class MemoryEngine(MemoryEngineInterface):
                         # The bank's rows go, and with them the only record of its pre-tenant-prefix
                         # file keys, which the store reads first for the sweep after the commit.
                         legacy_files = await _del_store.purge_bank_rows(conn=conn, fq_table=fq_table, bank_id=bank_id)
+
                         # Sweep extension-owned bank-scoped tables (audit receipts,
                         # per-bank policy state, ...). These scope by bank_id without
                         # a cascading FK to banks, so deleting the bank row below
