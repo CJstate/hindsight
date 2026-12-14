@@ -73,9 +73,15 @@ SESSION_TURN_TEXT_KEEP_CHARS = 4096
 
 
 def session_turns_indexed_text(text_sql: str) -> str:
-    """The part of a turn's ``text`` that is indexed, as SQL over ``text_sql`` (a column or a bind)."""
+    """The part of a turn's ``text`` that is indexed, as SQL over ``text_sql`` (a column or a bind).
+
+    Not cut on a ``SQL_ASCII`` database: there ``left()``/``right()`` count bytes, split a multibyte
+    character and fail the whole statement (#5986), an append included. Such a database indexes
+    the whole text, slower on long tool outputs but correct; every other encoding cuts by character.
+    """
     return (
-        f"CASE WHEN octet_length({text_sql}) > {SESSION_TURN_TEXT_CAP_BYTES} "
+        f"CASE WHEN current_setting('server_encoding') = 'SQL_ASCII' THEN coalesce({text_sql}, '') "
+        f"WHEN octet_length({text_sql}) > {SESSION_TURN_TEXT_CAP_BYTES} "
         f"THEN left({text_sql}, {SESSION_TURN_TEXT_KEEP_CHARS}) || ' ' || right({text_sql}, {SESSION_TURN_TEXT_KEEP_CHARS}) "
         f"ELSE coalesce({text_sql}, '') END"
     )

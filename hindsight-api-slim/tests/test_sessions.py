@@ -1940,3 +1940,22 @@ async def test_an_append_sent_again_stores_nothing_twice_and_leaves_the_watcher_
     assert await _turns(memory, bank, "s1", request_context) == [("user", "hi"), ("assistant", "hello")]
     assert (await s.get(bank, "s1", request_context=request_context)).message_count == 2
     assert await _column(memory, bank, "s1", "watch_state") == state
+
+
+def test_the_indexed_text_is_not_cut_in_sql_on_a_sql_ascii_database():
+    """#5986: on SQL_ASCII, left()/right() count bytes and split a multibyte character, failing the
+    append. The cut is skipped there (whole text indexed); other encodings cut by character."""
+    from hindsight_api._text_search import session_turns_indexed_text
+
+    sql = session_turns_indexed_text("t.text")
+    assert sql.index("current_setting('server_encoding') = 'SQL_ASCII'") < sql.index("left(")
+
+
+async def test_a_long_multibyte_turn_is_stored_and_found(memory, request_context):
+    bank, s = _bank(), memory.sessions
+    # Far over the 8 KB cut, multibyte across both cut points; the word sits in the indexed head.
+    text = "zanzibar " + "作业" * 3000 + "😀" * 3000
+    await s.append(bank, "s1", _req({"id": "1", "role": "user", "text": text}), request_context=request_context)
+    found = await s.search(bank, TurnSearch(query="zanzibar", limit=5), request_context=request_context)
+    assert [(h.session_id, h.seq) for h in found.hits] == [("s1", 1)]
+    assert await _turns(memory, bank, "s1", request_context) == [("user", text)]
