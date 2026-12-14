@@ -1615,9 +1615,9 @@ function verdictLabel(t: Translate, verdict: string | undefined) {
     : verdict === "known"
       ? t("noteKnown")
       : verdict === "all_clear"
-        ? t("noteNotNeeded")
+        ? t("noteAllClear")
         : verdict === "outdated"
-          ? t("noteWrong")
+          ? t("noteOutdated")
           : t("noteNoAnswer");
 }
 

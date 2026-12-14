@@ -1054,7 +1054,8 @@ export class HindsightClient {
   /**
    * Send a live session what happened since the last append, and take the notes it has (see
    * core/session-sync.ts). `supported: false` when the server predates sessions: the route is
-   * unknown (404), since on a server that has it an append creates the session it names.
+   * unknown (404, or 405 where the path exists for other methods), since on a server that has it an append
+   * creates the session it names.
    */
   async appendSession(
     sessionId: string,

@@ -247,24 +247,24 @@ export const MOMENT_AFTER = 6;
 export function momentContext(
   turns: SessionTurn[],
   turnSeq: number | null | undefined,
-  handedAt?: string | null
+  deliveredAt?: string | null
 ) {
   const moment = turnSeq == null ? null : (turns.find((t) => t.seq === turnSeq) ?? null);
-  const handed = handedAt ? Date.parse(handedAt) : null;
+  const delivered = deliveredAt ? Date.parse(deliveredAt) : null;
   const arrives =
-    handed === null
+    delivered === null
       ? null
-      : (turns.find((t) => Date.parse(t.at) > handed && (!moment || t.seq > moment.seq))?.seq ??
+      : (turns.find((t) => Date.parse(t.at) > delivered && (!moment || t.seq > moment.seq))?.seq ??
         null);
   const agentAfter =
-    handed === null
+    delivered === null
       ? []
       : turns
           .filter(
             (t) =>
               t.role === "assistant" &&
               t.content.trim() !== "" &&
-              Date.parse(t.at) > handed &&
+              Date.parse(t.at) > delivered &&
               (!moment || t.seq > moment.seq)
           )
           .slice(0, 2);

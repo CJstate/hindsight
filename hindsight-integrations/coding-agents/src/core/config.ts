@@ -693,6 +693,13 @@ function resolveAutoInject(raw: RawConfig): AutoInject {
     return "reflect";
   }
   if (AUTO_INJECT_MODES.includes(raw.autoInject as AutoInject)) return raw.autoInject as AutoInject;
+  // An unknown mode (a typo, or "live", the name "thoughts" had before release) is said, not dropped
+  // silently: the user would otherwise lose the mode they asked for without a word.
+  if (raw.autoInject !== undefined)
+    log.warn(
+      "config",
+      `autoInject "${String(raw.autoInject)}" is not a mode (${AUTO_INJECT_MODES.join(", ")}); using "reflect"`
+    );
   if (raw.autoReflect !== undefined) return raw.autoReflect === false ? "none" : "reflect";
   // The live session is opt-in. It was the default on Claude Code and Codex, but on sdebench (61 tasks,
   // 2026-11-24/25) it needed 19 nudges where the first-prompt reflect needed 17, so reflect stays the
