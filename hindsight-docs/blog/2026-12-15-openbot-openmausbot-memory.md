@@ -104,7 +104,11 @@ Hindsight is not in OpenMausBot's hosted-apps catalog, which is limited to partn
 
 You can also drive the whole thing from a prompt: paste [`connect-prompt.md`](https://github.com/hindsightai/hindsight/blob/main/hindsight-integrations/openmausbot/connect-prompt.md) to any Bot. It walks the sign-in and then carries the same rules the skills carry, which bank to write to, when to recall, how to hand work off, and which tools never to call.
 
-<!-- screenshot suggestion: OpenMausBot's Settings → MCP add-server dialog with the Hindsight URL -->
+![OpenMausBot's "Your MCP servers" section, with the "Add MCP server" button](/img/blog/openbot-openmausbot-memory-add-mcp-server.png)
+
+![The Hindsight MCP server in OpenMausBot, switched on and signed in, showing "Connected: 50 tools"](/img/blog/openbot-openmausbot-memory-hindsight-connected.png)
+
+![Hindsight listed with a checkmark under "Your connections" in OpenMausBot, with a Manage button](/img/blog/openbot-openmausbot-memory-your-connections.png)
 <!-- screenshot suggestion: the Bot access toggle enabling Hindsight for one Bot -->
 
 ## The same account, two different setups
