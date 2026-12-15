@@ -66,6 +66,12 @@ Because this *replaces* the built-in memory rather than adding to it, be clear-e
 
 That last point is the honest framing for the whole OpenBot story: the Memory setting is the simplest way to move one agent's memory into your Hindsight account, and the App is the way to give a team of agents one shared bank. They are different jobs.
 
+The Apps-marketplace connection lives on OpenBot's Apps page, and each connection has its own agent access and role settings:
+
+![OpenBot's Apps page filtered by "memory", with Hindsight shown as Connected next to Cobrain, Honcho, Mem0, Littlebird and Supermemory](/img/blog/openbot-openmausbot-memory-openbot-apps-connected.png)
+
+![The Hindsight connection in OpenBot: signed in, "All agents" can use it, and the Everyone role set to "Can use" with the options No access, Can use and Can manage](/img/blog/openbot-openmausbot-memory-openbot-agent-access.png)
+
 ## OpenMausBot: shared memory for a team of Bots
 
 [OpenMausBot](https://github.com/milind-soni/OpenMausBot) (also called MausBot) is an open-source Grok Bot alternative: a desktop app where every chat in the sidebar is a real agent, running `claude` or `codex` locally. Each Bot has its own instructions, scheduled routines, and the ability to hand work to another Bot. Like OpenBot's agents, each Bot keeps its own conversation and learned context. One Bot cannot see what another worked out, and a scheduled routine starts every run from zero.
