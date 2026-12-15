@@ -21,7 +21,7 @@ This covers two changes that close it. In OpenBot 0.87.0 you can now set Hindsig
 
 - **OpenBot 0.87.0 (Dec 8) adds a per-agent Memory setting:** OpenBot, Off, Hindsight, or Mem0. Pick Hindsight and the agent keeps its memory in your Hindsight Cloud account instead of OpenBot's built-in store.
 - **It replaces the built-in memory, it does not add a tool.** The agent's own `openbot.remember` and `openbot.search_memories` map to Hindsight's `retain` and `recall`, in a per-agent bank named `memory-<agentId>`. Each agent signs in to Hindsight for itself.
-- **So some built-in memory features turn off.** OpenBot's background memory review and its automatic inclusion of memories in the prompt do not run while Hindsight holds the memory; the agent recalls on demand. Memories OpenBot already saved stay where they are.
+- **So some built-in memory features turn off.** OpenBot's background memory review stops saving memories for that agent, and OpenBot no longer puts memories into the prompt on its own. The agent recalls on demand. Memories OpenBot already saved stay where they are.
 - **Want one bank shared across agents, or `reflect`, or a self-hosted server or a bank you name?** That is still the [Apps-marketplace connection](/blog/2026/11/12/hindsight-openbot-app) from before, and it runs alongside this setting.
 - **New: OpenMausBot.** A team of named Bots gets the same Hindsight memory as a skill pack: each Bot its own bank, one shared bank, plus read access to the banks your other AI tools already write. Setup is manual, through a custom MCP server.
 
@@ -49,7 +49,7 @@ The bank id is derived from the agent's id, so each agent gets its own bank, and
 ### Setup
 
 1. Update OpenBot to **0.87.0 or later** (if you work on a joined server, it needs the same version).
-2. Open an agent's settings and set **Memory** to **Hindsight**.
+2. Open an agent's settings and set **Memory** to **Hindsight**. On a joined server, an admin sets this; a member gets a 403.
 3. **Sign in** for that agent when prompted. OpenBot runs the browser OAuth flow against Hindsight Cloud; there is no URL or API key to paste.
 4. Repeat for each agent that should keep its memory in Hindsight. The choice is per agent.
 
@@ -61,7 +61,7 @@ Because this *replaces* the built-in memory rather than adding to it, be clear-e
 
 - **The built-in store goes quiet, but your old memories stay.** OpenBot keeps no new saved memories for an agent whose memory is Hindsight, and the memories it saved before the switch are left in place, neither migrated nor deleted.
 - **Only two tools map through.** `openbot.remember` and `openbot.search_memories` work. `openbot.list_memories`, `openbot.set_memory_inclusion` and `openbot.forget_memory` do not, and correcting a memory by its id does not either. To change or remove a single memory, do it in Hindsight; to fix a fact, the agent saves the corrected version fresh.
-- **Background review and automatic recall do not run.** With the built-in memory, OpenBot reviews a conversation in the background to distill what is worth keeping, and injects the memories it marks essential into the prompt on its own. Neither happens while Hindsight holds the memory. The agent recalls when it decides a past fact would help, rather than having context pushed in for it.
+- **Background memory saving and automatic recall stop.** With the built-in memory, OpenBot reviews a conversation in the background to distill what is worth keeping, and injects the memories it marks essential into the prompt on its own. While Hindsight holds the memory, the review no longer saves memories for that agent, and essential memories are no longer injected. The agent recalls when it decides a past fact would help, rather than having context pushed in for it.
 - **This setting is Hindsight Cloud, with a bank you do not pick.** It points at the hosted MCP endpoint and the per-agent `memory-<agentId>` bank. If you want a bank you name, one bank shared across several agents, `reflect`, or a self-hosted server, that is what the [Apps-marketplace connection](/blog/2026/11/12/hindsight-openbot-app) gives you, and it works at the same time as this setting.
 
 That last point is the honest framing for the whole OpenBot story: the Memory setting is the simplest way to move one agent's memory into your Hindsight account, and the App is the way to give a team of agents one shared bank. They are different jobs.
