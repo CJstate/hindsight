@@ -9,7 +9,6 @@ image: /img/blog/openbot-openmausbot-memory.png
 hide_table_of_contents: true
 ---
 
-<!-- TODO: hero image still needs to be made: /img/blog/openbot-openmausbot-memory.png -->
 ![An OpenBot agent and an OpenMausBot Bot both keeping their long-term memory in Hindsight](/img/blog/openbot-openmausbot-memory.png)
 
 Two local-first desktop apps run teams of persistent agents on your own machine: [OpenBot](https://openbot.run) and [OpenMausBot](https://github.com/milind-soni/OpenMausBot). Both have the same gap. The agents persist; what they learned often does not.
