@@ -34,8 +34,6 @@ The 0.87.0 setting is the other half: instead of giving the agent a second memor
 
 Each agent in OpenBot now has a **Memory** choice in its settings with four options: **OpenBot** (the built-in store, still the default), **Off**, **Hindsight**, and **Mem0**. Choose **Hindsight** and sign in for that agent, and from then on the agent saves and finds its memories in your Hindsight Cloud account.
 
-<!-- screenshot suggestion: the agent settings Memory dropdown showing OpenBot / Off / Hindsight / Mem0 -->
-
 The part worth understanding is that nothing about how the agent works changes. It still calls its normal memory tools. Under the hood:
 
 | The agent calls | Hindsight runs | In bank |
@@ -51,8 +49,6 @@ The bank id is derived from the agent's id, so each agent gets its own bank, and
 2. Open an agent's settings and set **Memory** to **Hindsight**. On a joined server, an admin sets this; a member gets a 403.
 3. **Sign in** for that agent when prompted. OpenBot runs the browser OAuth flow against Hindsight Cloud; there is no URL or API key to paste.
 4. Repeat for each agent that should keep its memory in Hindsight. The choice is per agent.
-
-<!-- screenshot suggestion: the per-agent Hindsight sign-in prompt inside OpenBot -->
 
 ## What changes, and what turns off
 
