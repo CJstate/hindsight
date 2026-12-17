@@ -28,12 +28,15 @@ class Request:
 class Failure:
     status: int
     detail: str = "failed"
+    headers: dict = field(default_factory=dict)
 
 
 @dataclass
 class FakeHindsight:
     url: str = ""
     version: str = "0.10.0"
+    # Path -> status to answer it with instead of the version.
+    version_errors: dict = field(default_factory=dict)
     memories: list = field(default_factory=list)
     requests: list = field(default_factory=list)
     # Consumed one per request, before the normal answer.
@@ -56,7 +59,7 @@ class FakeHindsight:
 
 
 def _failed(failure: Failure) -> web.Response:
-    return web.json_response({"detail": failure.detail}, status=failure.status)
+    return web.json_response({"detail": failure.detail}, status=failure.status, headers=failure.headers)
 
 
 @pytest_asyncio.fixture
@@ -65,6 +68,8 @@ async def server():
 
     async def version(request):
         await fake.record(request)
+        if request.path in fake.version_errors:
+            return _failed(Failure(fake.version_errors[request.path]))
         return web.json_response({"api_version": fake.version})
 
     async def retain(request):
@@ -91,6 +96,7 @@ async def server():
 
     app = web.Application()
     app.router.add_get("/version", version)
+    app.router.add_get("/v1/version", version)
     app.router.add_post("/v1/default/banks/{bank}/memories", retain)
     app.router.add_post("/v1/default/banks/{bank}/memories/recall", recall)
     test_server = TestServer(app)

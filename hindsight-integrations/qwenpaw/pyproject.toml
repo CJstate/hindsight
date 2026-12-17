@@ -4,6 +4,7 @@
 name = "hindsight-qwenpaw-plugin"
 version = "0.1.0"
 description = "Hindsight memory backend plugin for QwenPaw"
+# Same range as QwenPaw itself, which does not support Python 3.14 yet.
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "hindsight-client>=1.3,<2",

@@ -68,24 +68,24 @@ The same settings live in the Agent's `agent.json`:
 | `bank_id`           | `qwenpaw-<agent id>`       | Memory bank to read and write                         |
 | `auto_recall`       | `true`                     | Recall memories before each reply                     |
 | `auto_retain`       | `true`                     | Save conversations                                    |
-| `max_results`       | `10`                       | Most memories recalled before a reply (1–50)          |
+| `max_results`       | `10`                       | Most memories returned per search (1–50)              |
 | `recall_budget`     | `mid`                      | `low`, `mid` or `high`: speed against thoroughness    |
 | `recall_max_tokens` | `1024`                     | Token limit for recalled memories                     |
-| `request_timeout`   | `15`                       | Seconds to wait for each request                      |
+| `request_timeout`   | `15`                       | Seconds to wait for a request; caps a whole recall    |
 
 The API key is masked in the console and in the running-config API, and the plugin never logs it. Like other QwenPaw settings, it is stored as plain text in `agent.json`.
 
 ## What is stored, and who can recall it
 
-- **Saved:** the text of user and assistant messages, their timestamps, and the Agent id. Tool calls, tool results, attachments, reasoning and recalled memories are not sent.
+- **Saved:** the text of user and assistant messages, their timestamps, and the Agent id. Tool calls, tool results, attachments, reasoning and recalled memories are not sent. Neither are the messages QwenPaw writes itself, such as loop prompts and system notices.
 - **Memory is per Agent**, not per chat or per person. Anyone who can talk to an Agent, through any channel, can be shown what it learned from someone else. Use separate Agents, or turn saving off, if that matters.
-- **Documents:** each chat session becomes one Hindsight document that grows turn by turn. The document id holds a hash of the session id, so channel user ids are not sent.
+- **Documents:** each chat session becomes one Hindsight document that grows turn by turn. The document id holds a hash of the session id, so channel user ids are not sent. If the server is too old, or its version cannot be read, a batch is saved as a separate document instead.
 - **Shared banks:** the default bank name depends only on the Agent id. Two QwenPaw installs that use the same API key and both have an Agent called `default` share a bank. Set `bank_id` to keep them apart.
 
 ## Behaviour worth knowing
 
 - Saving runs in the background and Hindsight processes it asynchronously, so a new memory can take a little while to become searchable.
-- If the server is unreachable, replies continue without memory. A slow or busy server can delay a reply while automatic recall waits: `request_timeout` applies to each request, and a busy server's retries can add to it.
+- If the server is unreachable, replies continue without memory. A reply waits at most `request_timeout` seconds for automatic recall, the client's retries included.
 - A save that fails on a network error, a rate limit or a server error is retried twice. Other errors, such as a wrong API key, are not retried. Either way it then shows as a failed memory task and is not queued for later.
 - To avoid saving a message twice, the ids of saved messages are kept in `<QwenPaw working dir>/plugin-state/memory-hindsight/`.
 

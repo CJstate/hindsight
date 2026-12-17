@@ -2,12 +2,15 @@
 """Recall, saving and the search tool against the stand-in server."""
 
 import json
+import time
 
 import pytest
+from agentscope.message import Msg, TextBlock
 
 from backend import HindsightMemoryConfig, HindsightMemoryManager, ledger, manager as manager_module
 from conftest import Failure
 from qwenpaw.agents.prompt import build_bootstrap_guidance
+from qwenpaw.constant import QWENPAW_MESSAGE_TAG_KEY, SCROLL_MEMORY_MESSAGE_TAG, SYNTHETIC_USER_MESSAGE_TAGS
 from qwenpaw.memory import NO_RELEVANT_MEMORIES
 
 
@@ -98,13 +101,61 @@ async def test_search_limits_results_and_uses_configured_bank(server, start_mana
     assert server.requests[-1].body["budget"] == "high"
 
 
-@pytest.mark.parametrize("max_results", ["many", None, float("inf")])
+@pytest.mark.parametrize("max_results", ["many", float("inf")])
 async def test_search_rejects_a_non_numeric_limit(server, start_manager, max_results):
     manager = await start_manager()
     result = await manager.memory_search("q", max_results=max_results)
     assert result.state == "error"
     assert "max_results" in text_of(result)
     assert not server.requests
+
+
+@pytest.mark.parametrize(("asked", "returned"), [(None, 3), (50, 3), (1, 1)])
+async def test_search_tool_honours_the_configured_maximum(server, start_manager, asked, returned):
+    server.memories = [{"text": f"memory {i}"} for i in range(20)]
+    manager = await start_manager(max_results=3)
+    (tool,) = manager.list_memory_tools()
+
+    result = await (tool("q") if asked is None else tool("q", max_results=asked))
+
+    assert text_of(result).count("- memory") == returned
+
+
+async def test_an_oversized_best_match_is_shortened_not_dropped(server, start_manager):
+    server.memories = [{"text": "记" * 5000}, {"text": "x" * 9000}]
+    manager = await start_manager()
+
+    result = await manager.memory_search("q")
+
+    best = text_of(result).split("\n")[-1]
+    assert best.startswith("- 记记") and best.endswith("…")
+    assert len(best.encode("utf-8")) < manager_module.MIN_OUTPUT_BYTES
+
+
+async def test_an_oversized_result_does_not_hide_shorter_ones(server, start_manager):
+    server.memories = [{"text": "first"}, {"text": "x" * 9000}, {"text": "third"}]
+    manager = await start_manager()
+
+    text = text_of(await manager.memory_search("q"))
+
+    assert "- first" in text and "- third" in text and "xxx" not in text
+
+
+async def test_a_higher_token_limit_allows_longer_results(server, start_manager):
+    server.memories = [{"text": letter * 6000} for letter in "abc"]
+    manager = await start_manager(recall_max_tokens=8000)
+
+    assert "c" * 6000 in text_of(await manager.memory_search("q"))
+
+
+async def test_server_retries_cannot_outlast_the_request_timeout(server, start_manager, user):
+    server.recall_failures = [Failure(503, headers={"Retry-After": "3600"})] * 3
+    manager = await start_manager(request_timeout=1)
+    started = time.monotonic()
+
+    assert await manager.auto_memory_search([user("hi")]) is None
+
+    assert time.monotonic() - started < 5
 
 
 async def test_search_with_nothing_found(server, start_manager):
@@ -220,6 +271,88 @@ async def test_without_append_each_batch_is_its_own_document(server, start_manag
     items = [r.body["items"][0] for r in server.retains]
     assert all(item.get("update_mode") is None for item in items)
     assert items[0]["document_id"] != items[1]["document_id"]
+
+
+def update_modes(server) -> list:
+    return [r.body["items"][0].get("update_mode") for r in server.retains]
+
+
+@pytest.mark.parametrize(
+    ("missing", "probed"),
+    [("/version", ["/v1/version"]), ("/v1/version", ["/v1/version", "/version"])],
+    ids=["proxy routes only /v1", "server without /v1/version"],
+)
+async def test_version_is_found_on_either_path(server, start_manager, user, missing, probed):
+    server.version_errors = {missing: 404}
+    manager = await start_manager()
+
+    await manager.auto_memory([user("one")], session_id="s")
+
+    assert [r.path for r in server.sent("/version")] == probed
+    assert update_modes(server) == ["append"]
+
+
+@pytest.mark.parametrize("status", [403, 404])
+async def test_refused_version_check_still_saves(server, start_manager, user, status):
+    server.version_errors = {"/v1/version": status, "/version": status}
+    manager = await start_manager()
+
+    await manager.auto_memory([user("one")], session_id="s")
+    await manager.auto_memory([user("two")], session_id="s")
+
+    assert update_modes(server) == [None, None]
+    assert len(server.sent("/version")) == 2  # asked once, on both paths
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_version_is_asked_again_after_a_temporary_failure(server, start_manager, user, status):
+    server.version_errors = {"/v1/version": status, "/version": 404}
+    manager = await start_manager()
+    await manager.auto_memory([user("one")], session_id="s")
+    server.version_errors = {}
+
+    await manager.auto_memory([user("two")], session_id="s")
+
+    assert update_modes(server) == [None, "append"]
+
+
+@pytest.fixture
+def tokyo_time(monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+async def test_times_are_sent_with_the_local_offset(server, start_manager, tokyo_time):
+    manager = await start_manager()
+    message = Msg(name="user", role="user", content=[TextBlock(text="hi")], created_at="2026-12-17T08:00:00")
+
+    await manager.auto_memory([message], session_id="s")
+
+    assert server.retains[0].body["items"][0]["timestamp"].startswith("2026-12-17T08:00:00+09:00")
+    assert saved_turns(server.retains[0])[0]["timestamp"] == "2026-12-17T08:00:00+09:00"
+
+
+async def test_messages_qwenpaw_writes_are_not_saved_or_searched(server, start_manager, user):
+    def internal(name="user", role="user", tag=None):
+        metadata = {QWENPAW_MESSAGE_TAG_KEY: tag} if tag else {}
+        return Msg(name=name, role=role, content=[TextBlock(text="Continue working.")], metadata=metadata)
+
+    messages = [
+        internal(name="system"),  # context the runtime injects before a turn
+        user("Ship it on Friday."),
+        internal(name="system", role="assistant"),  # background tool notice
+        internal(name="visual_history"),
+        *(internal(tag=tag) for tag in [*SYNTHETIC_USER_MESSAGE_TAGS, SCROLL_MEMORY_MESSAGE_TAG]),
+    ]
+    manager = await start_manager()
+
+    assert manager._build_query(messages) == "Ship it on Friday."
+    await manager.auto_memory(messages, session_id="s")
+
+    assert [t["content"] for t in saved_turns(server.retains[0])] == ["Ship it on Friday."]
 
 
 async def test_bank_without_document_text_falls_back(server, start_manager, user):

@@ -10,6 +10,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import aiohttp
@@ -41,7 +42,14 @@ USER_AGENT = f"hindsight-qwenpaw/{PLUGIN_VERSION}"
 TOOL_POLICY_NAME = "HindsightMemorySearch"
 # QwenPaw's default keeps only the first 50 characters of the user's message as the recall query.
 MAX_QUERY_CHARS = 800
-MAX_OUTPUT_BYTES = 8 * 1024
+MIN_OUTPUT_BYTES = 8 * 1024
+# Matches QwenPaw's own bytes-per-token estimate, so a higher token limit allows longer results.
+OUTPUT_BYTES_PER_TOKEN = 4
+# Probed in this order: a proxy may route only /v1 to the API, and older servers have only /version.
+VERSION_PATHS = ("/v1/version", "/version")
+# QwenPaw tags the user-role messages it writes itself; the user never typed these.
+RUNTIME_TAG_KEY = "qwenpaw_tag"
+RUNTIME_TAGS = frozenset({"auto_continue", "loop_continuation", "rubric_evaluation", "scroll_memory"})
 RETRY_DELAYS = (1.0, 2.0)
 # Servers older than this silently replace a document when asked to append to it.
 MIN_APPEND_VERSION = (0, 5, 0)
@@ -106,30 +114,36 @@ class HindsightMemoryManager(BaseMemoryManager):
         setattr(search.__func__, "_qwenpaw_policy_name", TOOL_POLICY_NAME)
         return [search]
 
-    async def memory_search(self, query: str, max_results: int = 10, **kwargs: Any) -> ToolChunk:
+    async def memory_search(self, query: str, max_results: int | None = None, **kwargs: Any) -> ToolChunk:
         """Search long-term memory of earlier conversations.
 
         Args:
             query (str): What to look for, as a natural-language question or description.
-            max_results (int): Largest number of memories to return.
+            max_results (int): Fewer memories than the user's configured maximum, if wanted.
         """
         del kwargs
         query = (query or "").strip()
         if not query:
             return _chunk("Error: query cannot be empty", ok=False)
+        limit = self._config.max_results
         try:  # the model writes this argument, so it may not be a number
-            limit = max(1, min(50, int(max_results)))
+            if max_results is not None:
+                limit = max(1, min(limit, int(max_results)))
         except (TypeError, ValueError, OverflowError):
             return _chunk("Error: max_results must be a whole number", ok=False)
         client = self._client
         if client is None:
             return _chunk("Hindsight memory is not configured.", ok=False)
         try:
-            response = await client.arecall(
-                bank_id=self._bank_id,
-                query=query,
-                budget=self._config.recall_budget,
-                max_tokens=self._config.recall_max_tokens,
+            # A reply waits for this, and the client's own timeout restarts on every retry.
+            response = await asyncio.wait_for(
+                client.arecall(
+                    bank_id=self._bank_id,
+                    query=query,
+                    budget=self._config.recall_budget,
+                    max_tokens=self._config.recall_max_tokens,
+                ),
+                timeout=self._config.request_timeout,
             )
         except Exception as exc:  # pylint: disable=broad-exception-caught
             if getattr(exc, "status", None) == 404:  # nothing has been saved to this bank yet
@@ -138,12 +152,19 @@ class HindsightMemoryManager(BaseMemoryManager):
             return _chunk("Hindsight memory is temporarily unavailable.", ok=False)
         lines: list[str] = []
         size = 0
+        max_bytes = max(MIN_OUTPUT_BYTES, self._config.recall_max_tokens * OUTPUT_BYTES_PER_TOKEN)
         for result in response.results[:limit]:
             when = str(result.mentioned_at or result.occurred_start or "")[:10]
             line = f"- {f'[{when}] ' if when else ''}{result.text}"
+            encoded = line.encode("utf-8")
+            if size + len(encoded) + 1 > max_bytes:
+                if lines:
+                    continue  # a shorter, lower-ranked memory may still fit
+                # Shorten the best match rather than report that nothing was found.
+                ellipsis = "…".encode()
+                encoded = encoded[: max_bytes - len(ellipsis) - 1]
+                line = encoded.decode("utf-8", "ignore") + "…"
             size += len(line.encode("utf-8")) + 1
-            if size > MAX_OUTPUT_BYTES:
-                break
             lines.append(line)
         if not lines:
             return _chunk(NO_RELEVANT_MEMORIES)
@@ -188,9 +209,13 @@ class HindsightMemoryManager(BaseMemoryManager):
             return "Nothing new to save to Hindsight."
         ids = [message.id for message in turns]
         session_id = str(kwargs.get("session_id") or "")
+        # Decided once per batch, so that a retry repeats the same request.
+        if self._can_append is None:
+            self._can_append = await self._server_supports_append()
+        append = bool(self._can_append and session_id)
         for delay in (*RETRY_DELAYS, None):
             try:
-                await self._retain(client, turns, session_id)
+                await self._retain(client, turns, session_id, append=append)
                 break
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 status = getattr(exc, "status", None)
@@ -200,11 +225,8 @@ class HindsightMemoryManager(BaseMemoryManager):
         await asyncio.to_thread(saved.add, ids)
         return f"Saved {len(turns)} message(s) to Hindsight bank '{self._bank_id}'."
 
-    async def _retain(self, client: Hindsight, turns: list[Msg], session_id: str) -> None:
+    async def _retain(self, client: Hindsight, turns: list[Msg], session_id: str, *, append: bool) -> None:
         """Send one batch, appending to the session's document when the server can."""
-        if self._can_append is None:
-            self._can_append = await self._server_supports_append()
-        append = self._can_append and bool(session_id)
         try:
             await self._send(client, turns, session_id, append=append)
         except Exception as exc:
@@ -215,19 +237,35 @@ class HindsightMemoryManager(BaseMemoryManager):
             self._can_append = False
             await self._send(client, turns, session_id, append=False)
 
-    async def _server_supports_append(self) -> bool:
-        # Read /version directly: the client's typed call rejects any server whose feature
+    async def _server_supports_append(self) -> bool | None:
+        """Ask the server's version; ``None`` means ask again before the next save.
+
+        A failed check never fails the save: the batch then becomes its own document.
+        """
+        # Read the version directly: the client's typed call rejects any server whose feature
         # flags differ from the ones that client release knows about.
         headers = {"User-Agent": USER_AGENT}
         if self._config.api_key:
             headers["Authorization"] = f"Bearer {self._config.api_key}"
         timeout = aiohttp.ClientTimeout(total=self._config.request_timeout)
+        refused = 0
+        # A throwaway session is fine for a check made about once per manager. The client does not
+        # expose its own, and a plugin cannot import the server's LoopLocalSession.
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(f"{self._config.base_url}/version", headers=headers) as response:
-                response.raise_for_status()
-                server = _ServerVersion.model_validate(await response.json())
-        numbers = tuple(int(part) for part in re.findall(r"\d+", server.api_version)[:3])
-        return numbers >= MIN_APPEND_VERSION
+            for path in VERSION_PATHS:
+                try:
+                    async with session.get(f"{self._config.base_url}{path}", headers=headers) as response:
+                        response.raise_for_status()
+                        server = _ServerVersion.model_validate(await response.json())
+                except Exception as exc:  # pylint: disable=broad-exception-caught
+                    status = getattr(exc, "status", None)
+                    refused += bool(status and 400 <= status < 500 and status not in (408, 429))
+                    logger.warning("Hindsight version check at %s failed: %s", path, _summary(exc))
+                    continue
+                numbers = tuple(int(part) for part in re.findall(r"\d+", server.api_version)[:3])
+                return numbers >= MIN_APPEND_VERSION
+        # A refusal from every path will not change; anything else might.
+        return False if refused == len(VERSION_PATHS) else None
 
     async def _send(self, client: Hindsight, turns: list[Msg], session_id: str, *, append: bool) -> None:
         first = turns[0]
@@ -240,7 +278,7 @@ class HindsightMemoryManager(BaseMemoryManager):
                 {
                     "role": message.role,
                     "content": _message_text(message),
-                    "timestamp": str(message.created_at or ""),
+                    "timestamp": _with_offset(message.created_at) or "",
                 }
                 for message in turns
             ],
@@ -257,7 +295,7 @@ class HindsightMemoryManager(BaseMemoryManager):
             document_id=document_id,
             update_mode="append" if append else None,
             context=RETAIN_CONTEXT,
-            timestamp=str(first.created_at) if first.created_at else None,
+            timestamp=_with_offset(first.created_at),
             metadata={"source": "qwenpaw", "agent_id": self.agent_id},
             tags=["source:qwenpaw"],
             retain_async=True,
@@ -266,7 +304,9 @@ class HindsightMemoryManager(BaseMemoryManager):
 
 
 def _message_text(message: Msg) -> str:
-    """The text of a message as its author wrote it."""
+    """The text of a message as its author wrote it; empty if QwenPaw wrote it itself."""
+    if _is_runtime_message(message):
+        return ""
     text = (message.get_text_content() or "").strip()
     if message.role != "user" or build_bootstrap_guidance is None:
         return text
@@ -275,6 +315,23 @@ def _message_text(message: Msg) -> str:
     for language in ("zh", "en"):
         text = text.removeprefix(build_bootstrap_guidance(language).strip()).lstrip()
     return text
+
+
+def _is_runtime_message(message: Msg) -> bool:
+    """Whether QwenPaw added this message: notices, injected context, loop prompts, summaries."""
+    if message.name in {"system", "visual_history"}:
+        return True
+    return (message.metadata or {}).get(RUNTIME_TAG_KEY) in RUNTIME_TAGS
+
+
+def _with_offset(created_at: str | None) -> str | None:
+    """AgentScope records local time with no offset, which Hindsight would read as UTC."""
+    if not created_at:
+        return None
+    try:
+        return datetime.fromisoformat(created_at).astimezone().isoformat()
+    except ValueError:
+        return None
 
 
 def _digest(value: str) -> str:

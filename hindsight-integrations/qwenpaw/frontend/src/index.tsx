@@ -42,6 +42,9 @@ const zh: typeof en = {
   timeout: "请求超时（秒）",
 };
 
+// antd's "url" rule needs a dotted host name, so it rejects addresses like http://hindsight:8888.
+const HTTP_URL = /^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i;
+
 function HindsightConfigCard() {
   const locale = (window.QwenPaw.host.useLocale?.() || "en").toLowerCase();
   const text = locale.startsWith("zh") ? zh : en;
@@ -52,7 +55,7 @@ function HindsightConfigCard() {
         label={text.url}
         extra={text.urlHelp}
         initialValue="https://api.hindsight.ai"
-        rules={[{ required: true }, { type: "url", message: text.invalidUrl }]}
+        rules={[{ required: true }, { pattern: HTTP_URL, message: text.invalidUrl }]}
       >
         <Input placeholder="https://api.hindsight.ai" />
       </Form.Item>
