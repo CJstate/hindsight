@@ -19,9 +19,7 @@ Long-term memory for [QwenPaw](https://github.com/agentscope-ai/QwenPaw) Agents 
 
 ## Installation
 
-:::note AgentScope marketplace
 The plugin is not listed on the AgentScope marketplace yet, so install it from source.
-:::
 
 Build the package from a checkout of the repository. This needs Node.js and `zip`:
 
@@ -93,7 +91,7 @@ The API key is masked in the console and in the running-config API, and the plug
 
 - Saving runs in the background and Hindsight processes it asynchronously, so a new memory can take a little while to become searchable.
 - If the server is unreachable, replies continue without memory. A slow or busy server can delay a reply while automatic recall waits: `request_timeout` applies to each request, and a busy server's retries can add to it.
-- A failed save is retried twice, then shown as a failed memory task. It is not queued for later.
+- A save that fails on a network error, a rate limit or a server error is retried twice. Other errors, such as a wrong API key, are not retried. Either way it then shows as a failed memory task and is not queued for later.
 - To avoid saving a message twice, the ids of saved messages are kept in `<QwenPaw working dir>/plugin-state/memory-hindsight/`.
 
 ## Source
