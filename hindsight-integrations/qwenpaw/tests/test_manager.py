@@ -258,8 +258,8 @@ async def test_saving_can_be_turned_off(server, start_manager, user):
 
 @pytest.mark.parametrize(
     ("version", "session_id"),
-    [("0.4.9", "s"), ("0.10.0", "")],
-    ids=["server too old", "no session"],
+    [("0.4.9", "s"), ("0.5.0", "s"), ("0.8.4", "s"), ("0.9.0", "s"), ("0.10.0", "")],
+    ids=["0.4.9", "0.5.0", "0.8.4", "0.9.0", "no session"],
 )
 async def test_without_append_each_batch_is_its_own_document(server, start_manager, user, version, session_id):
     server.version = version
@@ -275,6 +275,15 @@ async def test_without_append_each_batch_is_its_own_document(server, start_manag
 
 def update_modes(server) -> list:
     return [r.body["items"][0].get("update_mode") for r in server.retains]
+
+
+async def test_appends_from_the_first_version_that_keeps_every_turn(server, start_manager, user):
+    server.version = "0.9.1"
+    manager = await start_manager()
+
+    await manager.auto_memory([user("one")], session_id="s")
+
+    assert update_modes(server) == ["append"]
 
 
 @pytest.mark.parametrize(

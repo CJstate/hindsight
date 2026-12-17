@@ -53,8 +53,8 @@ RUNTIME_TAGS = frozenset({"auto_continue", "loop_continuation", "rubric_evaluati
 # What QwenPaw appends to the user's own message when they invoke a skill.
 SKILL_BLOCK = re.compile(r"\s*<skill>\s*<name>.*</skill>\s*$", re.DOTALL)
 RETRY_DELAYS = (1.0, 2.0)
-# Servers older than this silently replace a document when asked to append to it.
-MIN_APPEND_VERSION = (0, 5, 0)
+# Older servers can silently drop turns appended to one document in quick succession.
+MIN_APPEND_VERSION = (0, 9, 1)
 RETAIN_CONTEXT = "conversation between a user and a QwenPaw agent"
 
 

@@ -15,7 +15,7 @@ Long-term memory for [QwenPaw](https://github.com/agentscope-ai/QwenPaw) Agents 
 ## Requirements
 
 - QwenPaw 2.3.0 or later.
-- A Hindsight server: [Hindsight Cloud](https://ui.hindsight.ai) with an API key, or a [self-hosted server](/developer/installation). Version 0.5.0 or later is recommended (older servers work, but store each turn as a separate document).
+- A Hindsight server: [Hindsight Cloud](https://ui.hindsight.ai) with an API key, or a [self-hosted server](/developer/installation). Version 0.9.1 or later is recommended (older servers work, but store each turn as a separate document).
 
 ## Installation
 

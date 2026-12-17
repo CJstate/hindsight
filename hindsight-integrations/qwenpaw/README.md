@@ -11,7 +11,7 @@ memory with [Hindsight](https://hindsight.ai), on Hindsight Cloud or your own se
 
 - QwenPaw 2.3.0 or later.
 - A Hindsight server: [Hindsight Cloud](https://ui.hindsight.ai) with an API key, or a
-  [self-hosted server](https://hindsight.ai/oss/developer/installation). Version 0.5.0 or later
+  [self-hosted server](https://hindsight.ai/oss/developer/installation). Version 0.9.1 or later
   is recommended (older servers work, but store each turn as a separate document).
 
 ## Install
