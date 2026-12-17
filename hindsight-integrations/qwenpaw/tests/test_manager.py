@@ -98,6 +98,15 @@ async def test_search_limits_results_and_uses_configured_bank(server, start_mana
     assert server.requests[-1].body["budget"] == "high"
 
 
+@pytest.mark.parametrize("max_results", ["many", None, float("inf")])
+async def test_search_rejects_a_non_numeric_limit(server, start_manager, max_results):
+    manager = await start_manager()
+    result = await manager.memory_search("q", max_results=max_results)
+    assert result.state == "error"
+    assert "max_results" in text_of(result)
+    assert not server.requests
+
+
 async def test_search_with_nothing_found(server, start_manager):
     manager = await start_manager()
     assert text_of(await manager.memory_search("q")) == NO_RELEVANT_MEMORIES

@@ -1,1 +1,2 @@
 hindsight-client>=1.3,<2
+aiohttp>=3.14.3  # GHSA-cq5v-8q36-5273: OOB heap read in the C response parser

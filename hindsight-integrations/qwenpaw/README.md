@@ -35,7 +35,7 @@ unzip dist/memory-hindsight-0.1.0.zip -d dist/unpacked
 qwenpaw plugin install dist/unpacked/memory-hindsight
 ```
 
-QwenPaw installs `hindsight-client` from `requirements.txt`. It needs a recent pip to do so; if it
+QwenPaw installs the Python dependencies from `requirements.txt`. It needs a recent pip to do so; if it
 reports `Unsafe pip`, upgrade pip in QwenPaw's Python environment.
 
 To upgrade, stop QwenPaw and install the new folder with `--force`. QwenPaw will not replace a memory
@@ -70,10 +70,10 @@ The same settings live in the Agent's `agent.json`:
 | `bank_id`           | `qwenpaw-<agent id>`       | Memory bank to read and write                          |
 | `auto_recall`       | `true`                     | Recall memories before each reply                      |
 | `auto_retain`       | `true`                     | Save conversations                                     |
-| `max_results`       | `10`                       | Most memories per search (1–50)                        |
+| `max_results`       | `10`                       | Most memories recalled before a reply (1–50)           |
 | `recall_budget`     | `mid`                      | `low`, `mid` or `high`: speed against thoroughness     |
 | `recall_max_tokens` | `1024`                     | Token limit for recalled memories                      |
-| `request_timeout`   | `15`                       | Seconds to wait for the server                         |
+| `request_timeout`   | `15`                       | Seconds to wait for each request                       |
 
 The API key is masked in the console and in the running-config API, and the plugin never logs it.
 Like other QwenPaw settings, it is stored as plain text in `agent.json`.
@@ -94,8 +94,9 @@ Like other QwenPaw settings, it is stored as plain text in `agent.json`.
 
 - Saving runs in the background and Hindsight processes it asynchronously, so a new memory can take a
   little while to become searchable.
-- If the server is unreachable, replies continue without memory. Automatic recall can delay a reply
-  by up to `request_timeout`.
+- If the server is unreachable, replies continue without memory. A slow or busy server can delay a
+  reply while automatic recall waits: `request_timeout` applies to each request, and a busy server's
+  retries can add to it.
 - A failed save is retried twice, then shown as a failed memory task. It is not queued for later.
 - To avoid saving a message twice, the ids of saved messages are kept in
   `<QwenPaw working dir>/plugin-state/memory-hindsight/`.

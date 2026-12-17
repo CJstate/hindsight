@@ -117,6 +117,10 @@ class HindsightMemoryManager(BaseMemoryManager):
         query = (query or "").strip()
         if not query:
             return _chunk("Error: query cannot be empty", ok=False)
+        try:  # the model writes this argument, so it may not be a number
+            limit = max(1, min(50, int(max_results)))
+        except (TypeError, ValueError, OverflowError):
+            return _chunk("Error: max_results must be a whole number", ok=False)
         client = self._client
         if client is None:
             return _chunk("Hindsight memory is not configured.", ok=False)
@@ -134,7 +138,7 @@ class HindsightMemoryManager(BaseMemoryManager):
             return _chunk("Hindsight memory is temporarily unavailable.", ok=False)
         lines: list[str] = []
         size = 0
-        for result in response.results[: max(1, min(50, int(max_results)))]:
+        for result in response.results[:limit]:
             when = str(result.mentioned_at or result.occurred_start or "")[:10]
             line = f"- {f'[{when}] ' if when else ''}{result.text}"
             size += len(line.encode("utf-8")) + 1
