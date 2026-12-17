@@ -148,6 +148,28 @@ async def test_a_higher_token_limit_allows_longer_results(server, start_manager)
     assert "c" * 6000 in text_of(await manager.memory_search("q"))
 
 
+async def test_recall_sends_only_what_the_plugin_sets(server, start_manager):
+    manager = await start_manager()
+
+    await manager.memory_search("q")
+
+    body = server.sent("/recall")[0].body
+    # Hindsight 0.8.4 to 1.0.0 answers 422 to "prefer_observations": null.
+    assert "prefer_observations" not in body
+    assert [key for key, value in body.items() if value is None] == []
+    assert body["include"] == {"entities": None}
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_recall_is_retried_while_the_server_is_at_capacity(server, start_manager, status):
+    server.memories = [{"text": "MEMORY"}]
+    server.recall_failures = [Failure(status)]
+    manager = await start_manager()
+
+    assert "MEMORY" in text_of(await manager.memory_search("q"))
+    assert len(server.sent("/recall")) == 2
+
+
 async def test_server_retries_cannot_outlast_the_request_timeout(server, start_manager, user):
     server.recall_failures = [Failure(503, headers={"Retry-After": "3600"})] * 3
     manager = await start_manager(request_timeout=1)

@@ -17,6 +17,7 @@ import aiohttp
 from agentscope.message import Msg, TextBlock, ToolResultState
 from agentscope.tool import ToolChunk
 from hindsight_client import Hindsight
+from hindsight_client_api.models import IncludeOptions, RecallRequest, RecallResponse
 from pydantic import BaseModel
 from qwenpaw.memory import (
     NO_RELEVANT_MEMORIES,
@@ -138,15 +139,7 @@ class HindsightMemoryManager(BaseMemoryManager):
             return _chunk("Hindsight memory is not configured.", ok=False)
         try:
             # A reply waits for this, and the client's own timeout restarts on every retry.
-            response = await asyncio.wait_for(
-                client.arecall(
-                    bank_id=self._bank_id,
-                    query=query,
-                    budget=self._config.recall_budget,
-                    max_tokens=self._config.recall_max_tokens,
-                ),
-                timeout=self._config.request_timeout,
-            )
+            response = await asyncio.wait_for(self._recall(client, query), timeout=self._config.request_timeout)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             if getattr(exc, "status", None) == 404:  # nothing has been saved to this bank yet
                 return _chunk(NO_RELEVANT_MEMORIES)
@@ -171,6 +164,26 @@ class HindsightMemoryManager(BaseMemoryManager):
         if not lines:
             return _chunk(NO_RELEVANT_MEMORIES)
         return _chunk(UNTRUSTED_NOTICE + "\n" + "\n".join(lines))
+
+    async def _recall(self, client: Hindsight, query: str) -> RecallResponse:
+        """Recall, trying again while the server says it is at capacity."""
+        # Built here because ``Hindsight.arecall`` also sends ``prefer_observations: null``,
+        # which Hindsight 0.8.4 to 1.0.0 rejects with HTTP 422.
+        request = RecallRequest(
+            query=query,
+            budget=self._config.recall_budget,
+            max_tokens=self._config.recall_max_tokens,
+            include=IncludeOptions(entities=None),  # the server includes entities unless told not to
+        )
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                return await client.memory.recall_memories(
+                    self._bank_id, request, _request_timeout=float(self._config.request_timeout)
+                )
+            except Exception as exc:
+                if delay is None or getattr(exc, "status", None) not in (429, 503):
+                    raise
+                await asyncio.sleep(delay)
 
     # -- automatic recall ------------------------------------------------------------------
 
