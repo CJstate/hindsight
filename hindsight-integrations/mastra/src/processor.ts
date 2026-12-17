@@ -14,9 +14,15 @@ export const HINDSIGHT_CLOUD_API_URL = "https://api.hindsight.ai";
 const SYSTEM_MESSAGE_TAG = "hindsight-memory";
 /** The server rejects recall queries over 500 tokens by default. */
 const QUERY_CHARACTER_LIMIT = 1_600;
+/** Older servers can silently drop turns appended to one document in quick succession. */
+const MIN_APPEND_VERSION = [0, 9, 1];
 
-/** The two Hindsight calls the processor makes. A `HindsightClient` satisfies it. */
-export type HindsightMemoryClient = Pick<HindsightClient, "recall" | "retain">;
+/**
+ * The Hindsight calls the processor makes. A `HindsightClient` satisfies it.
+ * Without `getVersion` the server's version is unknown, so turns are not appended.
+ */
+export type HindsightMemoryClient = Pick<HindsightClient, "recall" | "retain"> &
+  Partial<Pick<HindsightClient, "getVersion">>;
 
 /** What the processor knows about the current run. */
 export interface HindsightMemoryContext {
@@ -49,9 +55,9 @@ export interface HindsightRetainOptions {
   async?: boolean;
   /**
    * Append every turn of a thread to one Hindsight document, so facts are
-   * extracted with the conversation around them. Needs Hindsight 0.5.0+ with
-   * document text storage (the default). `false` stores each turn on its own.
-   * Defaults to `true`.
+   * extracted with the conversation around them. Needs document text storage
+   * (the default). Servers older than 0.9.1 store each turn on its own, as does
+   * `false`. Defaults to `true`.
    */
   appendToThreadDocument?: boolean;
 }
@@ -89,6 +95,7 @@ export class HindsightProcessor implements Processor<"hindsight-memory"> {
 
   private readonly client: HindsightMemoryClient;
   private readonly options: HindsightProcessorOptions;
+  private appendSupport?: Promise<boolean>;
 
   constructor(options: HindsightProcessorOptions) {
     this.options = options;
@@ -116,7 +123,10 @@ export class HindsightProcessor implements Processor<"hindsight-memory"> {
       const block = formatMemories(response.results.map((result) => result.text));
       if (block) messageList.addSystem(block, SYSTEM_MESSAGE_TAG);
     } catch (error) {
-      this.reportError(error, "recall");
+      // Newer servers answer 404 until the first retain creates the bank.
+      if ((error as { statusCode?: number }).statusCode !== 404) {
+        this.reportError(error, "recall");
+      }
     }
     return messageList;
   }
@@ -148,7 +158,10 @@ export class HindsightProcessor implements Processor<"hindsight-memory"> {
       if (!bankId) return messageList;
 
       const { threadId, resourceId } = context;
-      const append = retain?.appendToThreadDocument !== false && Boolean(threadId);
+      const append =
+        retain?.appendToThreadDocument !== false &&
+        Boolean(threadId) &&
+        (await this.serverSupportsAppend());
       await this.client.retain(bankId, JSON.stringify(turn), {
         context: retain?.context ?? "mastra",
         tags: retain?.tags,
@@ -165,6 +178,22 @@ export class HindsightProcessor implements Processor<"hindsight-memory"> {
       this.reportError(error, "retain");
     }
     return messageList;
+  }
+
+  /** Asks the server's version once. A failed check is asked again on the next turn. */
+  private async serverSupportsAppend(): Promise<boolean> {
+    if (!this.client.getVersion) return false;
+    try {
+      this.appendSupport ??= this.client
+        .getVersion({ signal: this.timeoutSignal() })
+        .then(({ api_version }) => isAtLeast(api_version, MIN_APPEND_VERSION));
+      return await this.appendSupport;
+    } catch (error) {
+      this.appendSupport = undefined;
+      // The turn is still retained, as its own document.
+      this.reportError(error, "retain");
+      return false;
+    }
   }
 
   private resolveBank(context: HindsightMemoryContext): string | undefined {
@@ -202,8 +231,7 @@ function createClient({ apiUrl, apiKey }: HindsightProcessorOptions): HindsightC
  */
 function memoryContext(requestContext?: RequestContext): HindsightMemoryContext {
   const memory = requestContext?.get("MastraMemory") as
-    | { resourceId?: string; thread?: { id?: string } }
-    | undefined;
+    { resourceId?: string; thread?: { id?: string } } | undefined;
   return {
     resourceId:
       (requestContext?.get(MASTRA_RESOURCE_ID_KEY) as string | undefined) ?? memory?.resourceId,
@@ -251,11 +279,20 @@ function assistantText(messages: MastraDBMessage[]): string {
     .join("\n");
 }
 
+function isAtLeast(version: string, minimum: number[]): boolean {
+  const parts = version.split(".").map((part) => Number.parseInt(part, 10));
+  for (const [index, required] of minimum.entries()) {
+    const part = parts[index] || 0;
+    if (part !== required) return part > required;
+  }
+  return true;
+}
+
 function formatMemories(memories: string[]): string {
   const lines = [...new Set(memories.map((text) => text.replace(/\s+/g, " ").trim()))]
     .filter(Boolean)
     // A memory must not be able to close the block it is quoted in.
-    .map((text) => `- ${text.replace(/<\/?hindsight_memory>/gi, "")}`);
+    .map((text) => `- ${text.replace(/</g, "&lt;")}`);
   if (lines.length === 0) return "";
   return [
     "<hindsight_memory>",

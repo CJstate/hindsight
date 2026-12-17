@@ -84,7 +84,7 @@ await agent.generate("Hello", { requestContext });
 | `timeoutMs` | `15000`                                   | Timeout for each Hindsight call                                                          |
 | `onError`   | `console.warn`                            | `(error, phase)` where phase is `'recall'` or `'retain'`                                 |
 
-With a thread id, all turns of the thread are appended to one Hindsight document (`mastra:<threadId>`). This needs Hindsight 0.5.0 or newer with document text storage, which is on by default. Set `retain: { appendToThreadDocument: false }` to store each turn separately.
+With a thread id, all turns of the thread are appended to one Hindsight document (`mastra:<threadId>`). Appending needs Hindsight 0.9.1 or newer with document text storage, which is on by default. Older servers can lose turns appended in quick succession, so the processor checks the server's version and stores each turn as a separate document on them (also while the version cannot be read, or when a custom `client` has no `getVersion`). Set `retain: { appendToThreadDocument: false }` to store each turn separately.
 
 Recalled and retained content is text only: files, images and tool results are not stored.
 

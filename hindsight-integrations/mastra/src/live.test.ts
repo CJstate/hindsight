@@ -6,7 +6,7 @@ import { MockLanguageModelV3 } from "ai/test";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { HindsightProcessor } from "./index.js";
 
-// A real Mastra agent (mock model) against a real Hindsight server with an LLM:
+// A real Mastra agent (mock model) against a real Hindsight server (0.9.1+) with an LLM:
 //   HINDSIGHT_LIVE_URL=http://localhost:8888 npm test
 const apiUrl = process.env.HINDSIGHT_LIVE_URL;
 
