@@ -298,14 +298,12 @@ async def test_refused_version_check_still_saves(server, start_manager, user, st
     manager = await start_manager()
 
     await manager.auto_memory([user("one")], session_id="s")
-    await manager.auto_memory([user("two")], session_id="s")
 
-    assert update_modes(server) == [None, None]
-    assert len(server.sent("/version")) == 2  # asked once, on both paths
+    assert update_modes(server) == [None]
 
 
-@pytest.mark.parametrize("status", [429, 503])
-async def test_version_is_asked_again_after_a_temporary_failure(server, start_manager, user, status):
+@pytest.mark.parametrize("status", [404, 429, 503])
+async def test_version_is_asked_again_after_a_failed_check(server, start_manager, user, status):
     server.version_errors = {"/v1/version": status, "/version": 404}
     manager = await start_manager()
     await manager.auto_memory([user("one")], session_id="s")
@@ -353,6 +351,25 @@ async def test_messages_qwenpaw_writes_are_not_saved_or_searched(server, start_m
     await manager.auto_memory(messages, session_id="s")
 
     assert [t["content"] for t in saved_turns(server.retains[0])] == ["Ship it on Friday."]
+
+
+async def test_loaded_skill_text_is_not_saved_or_searched(server, start_manager, user):
+    message = user("/pdf summarise this\n\n<skill>\n<name>pdf</name>\n<content>\nSECRET STEPS\n</content>\n</skill>")
+    manager = await start_manager()
+
+    assert manager._build_query([message]) == "/pdf summarise this"
+    await manager.auto_memory([message], session_id="s")
+
+    assert [t["content"] for t in saved_turns(server.retains[0])] == ["/pdf summarise this"]
+
+
+async def test_a_refused_append_is_not_repeated_on_retry(server, start_manager, user):
+    server.retain_failures = [Failure(400, "append needs document text storage"), Failure(503)]
+    manager = await start_manager()
+
+    await manager.auto_memory([user("one")], session_id="s")
+
+    assert update_modes(server) == ["append", None, None]
 
 
 async def test_bank_without_document_text_falls_back(server, start_manager, user):

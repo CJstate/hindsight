@@ -82,7 +82,7 @@ The API key is masked in the console and in the running-config API, and the plug
 
 ## What is stored, and who can recall it
 
-- **Saved:** the text of user and assistant messages, their timestamps, and the Agent id. Tool calls, tool results, attachments, reasoning and recalled memories are not sent. Neither are the messages QwenPaw writes itself, such as loop prompts and system notices.
+- **Saved:** the text of user and assistant messages, their timestamps, and the Agent id. Tool calls, tool results, attachments, reasoning and recalled memories are not sent. Neither are the loop prompts, system notices and skill instructions that QwenPaw adds.
 - **Memory is per Agent**, not per chat or per person. Anyone who can talk to an Agent, through any channel, can be shown what it learned from someone else. Use separate Agents, or turn saving off, if that matters.
 - **Documents:** each chat session becomes one Hindsight document that grows turn by turn. The document id holds a hash of the session id, so channel user ids are not sent. If the server is too old, or its version cannot be read, a batch is saved as a separate document instead.
 - **Shared banks:** the default bank name depends only on the Agent id. Two QwenPaw installs that use the same API key and both have an Agent called `default` share a bank. Set `bank_id` to keep them apart.

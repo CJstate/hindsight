@@ -50,6 +50,8 @@ VERSION_PATHS = ("/v1/version", "/version")
 # QwenPaw tags the user-role messages it writes itself; the user never typed these.
 RUNTIME_TAG_KEY = "qwenpaw_tag"
 RUNTIME_TAGS = frozenset({"auto_continue", "loop_continuation", "rubric_evaluation", "scroll_memory"})
+# What QwenPaw appends to the user's own message when they invoke a skill.
+SKILL_BLOCK = re.compile(r"\s*<skill>\s*<name>.*</skill>\s*$", re.DOTALL)
 RETRY_DELAYS = (1.0, 2.0)
 # Servers older than this silently replace a document when asked to append to it.
 MIN_APPEND_VERSION = (0, 5, 0)
@@ -227,6 +229,7 @@ class HindsightMemoryManager(BaseMemoryManager):
 
     async def _retain(self, client: Hindsight, turns: list[Msg], session_id: str, *, append: bool) -> None:
         """Send one batch, appending to the session's document when the server can."""
+        append = append and self._can_append is not False  # an earlier attempt may have been refused
         try:
             await self._send(client, turns, session_id, append=append)
         except Exception as exc:
@@ -248,24 +251,22 @@ class HindsightMemoryManager(BaseMemoryManager):
         if self._config.api_key:
             headers["Authorization"] = f"Bearer {self._config.api_key}"
         timeout = aiohttp.ClientTimeout(total=self._config.request_timeout)
-        refused = 0
         # A throwaway session is fine for a check made about once per manager. The client does not
         # expose its own, and a plugin cannot import the server's LoopLocalSession.
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        # trust_env matches the client, so both reach the server through the same HTTP proxy.
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
             for path in VERSION_PATHS:
                 try:
                     async with session.get(f"{self._config.base_url}{path}", headers=headers) as response:
                         response.raise_for_status()
                         server = _ServerVersion.model_validate(await response.json())
                 except Exception as exc:  # pylint: disable=broad-exception-caught
-                    status = getattr(exc, "status", None)
-                    refused += bool(status and 400 <= status < 500 and status not in (408, 429))
                     logger.warning("Hindsight version check at %s failed: %s", path, _summary(exc))
                     continue
                 numbers = tuple(int(part) for part in re.findall(r"\d+", server.api_version)[:3])
                 return numbers >= MIN_APPEND_VERSION
-        # A refusal from every path will not change; anything else might.
-        return False if refused == len(VERSION_PATHS) else None
+        # Not cached: a proxy can answer even 404 or 403 while the server behind it restarts.
+        return None
 
     async def _send(self, client: Hindsight, turns: list[Msg], session_id: str, *, append: bool) -> None:
         first = turns[0]
@@ -308,7 +309,10 @@ def _message_text(message: Msg) -> str:
     if _is_runtime_message(message):
         return ""
     text = (message.get_text_content() or "").strip()
-    if message.role != "user" or build_bootstrap_guidance is None:
+    if message.role != "user":
+        return text
+    text = SKILL_BLOCK.sub("", text)
+    if build_bootstrap_guidance is None:
         return text
     # On an Agent's first run QwenPaw writes its setup instructions into the user's own
     # message. They are not something the user said, so they are not searched for or saved.

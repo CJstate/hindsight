@@ -81,8 +81,8 @@ Like other QwenPaw settings, it is stored as plain text in `agent.json`.
 ## What is stored, and who can recall it
 
 - Saved: the text of user and assistant messages, their timestamps, and the Agent id. Tool calls,
-  tool results, attachments, reasoning and recalled memories are not sent. Neither are the messages
-  QwenPaw writes itself, such as loop prompts and system notices.
+  tool results, attachments, reasoning and recalled memories are not sent. Neither are the loop prompts,
+  system notices and skill instructions that QwenPaw adds.
 - Memory is **per Agent**, not per chat or per person. Anyone who can talk to an Agent, through any
   channel, can be shown what it learned from someone else. Use separate Agents (or turn saving off)
   if that matters.
