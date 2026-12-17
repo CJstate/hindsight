@@ -231,7 +231,8 @@ function createClient({ apiUrl, apiKey }: HindsightProcessorOptions): HindsightC
  */
 function memoryContext(requestContext?: RequestContext): HindsightMemoryContext {
   const memory = requestContext?.get("MastraMemory") as
-    { resourceId?: string; thread?: { id?: string } } | undefined;
+    | { resourceId?: string; thread?: { id?: string } }
+    | undefined;
   return {
     resourceId:
       (requestContext?.get(MASTRA_RESOURCE_ID_KEY) as string | undefined) ?? memory?.resourceId,
