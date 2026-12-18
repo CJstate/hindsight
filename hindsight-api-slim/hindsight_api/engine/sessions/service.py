@@ -109,6 +109,8 @@ REFLECT_MAX_TOKENS = 600
 # A check's whole LLM spend: one call writes the search query, one writes the answer. No follow-up
 # search, so no sufficiency verdict either (the decision model still prunes what the search found).
 # Budget.LOW alone allowed 5 iterations, and a check could run several follow-up rounds.
+# Without a decision model the first call names one search (observations, the first forced layer),
+# so such a check never reaches the raw facts: the decision model's parallel round searches every layer.
 CHECK_MAX_LLM_CALLS = 2
 # A check that has not answered by then gives up: its note would reach an agent that has long moved
 # on. Reflect's own limit is 300 s; in beta checks on a loaded machine took p90 97 s, p99 209 s, and
