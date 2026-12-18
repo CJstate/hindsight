@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -57,16 +58,41 @@ def test_a_conversation_is_json_lines_or_a_json_array_of_turns_and_anything_else
         assert not scan.is_conversation(prose), prose
 
 
+def _config(chunking: str = "scan", mode: str = "concise", batch: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(retain_chunking=chunking, retain_extraction_mode=mode, retain_batch_enabled=batch)
+
+
 def test_only_a_conversation_on_a_scan_bank_is_kept_whole():
-    class Scan:
-        retain_chunking = "scan"
+    assert scan.reads_whole_document(_config(), _session(4))
+    assert not scan.reads_whole_document(_config(), "plain prose")
+    assert not scan.reads_whole_document(_config("fixed"), _session(4))
 
-    class Fixed:
-        retain_chunking = "fixed"
 
-    assert scan.reads_whole_document(Scan(), _session(4))
-    assert not scan.reads_whole_document(Scan(), "plain prose")
-    assert not scan.reads_whole_document(Fixed(), _session(4))
+def test_chunks_mode_and_batch_extraction_keep_fixed_chunking_on_a_scan_bank():
+    """Neither runs scan's per-piece extraction, so the orchestrator must not store the conversation whole either:
+    the extractor would slice it and its chunk indexes would collide with the one stored chunk."""
+    assert not scan.scan_applies(_config(mode="chunks"))
+    assert not scan.scan_applies(_config(batch=True))
+    assert not scan.reads_whole_document(_config(mode="chunks"), _session(4))
+    assert not scan.reads_whole_document(_config(batch=True), _session(4))
+
+
+@pytest.mark.asyncio
+async def test_a_long_session_is_split_in_bounded_windows_with_global_turn_ids():
+    n = scan.OUTLINE_WINDOW_TURNS * 2 + 500
+    turns = scan.parse_turns(scan.turn_lines(_session(n)))
+    prompts = []
+
+    async def ask(prompt, model, scope):
+        prompts.append(prompt)
+        first = int(prompt.split("\n#", 1)[1].split(" ", 1)[0])  # the window's first turn id
+        return scan.Split(starts=[first + 10])
+
+    pieces = await scan.split_pieces(turns, ask)
+    assert len(prompts) == 3
+    assert all(p.count("\n#") <= scan.OUTLINE_WINDOW_TURNS for p in prompts)
+    assert [p[0] for p in pieces] == [0, 10, 1000, 1010, 2000, 2010]
+    assert sum(len(p) for p in pieces) == n
 
 
 @pytest.mark.asyncio
@@ -112,25 +138,20 @@ async def test_scan_extraction_reads_each_piece_whole_and_maps_its_facts_back(mo
 
 @pytest.mark.asyncio
 async def test_a_scan_bank_never_slices_a_conversation_into_sub_batches():
-    """A big retain is sliced into sub-batches unless scan chunking must read one of its items whole; the bank's
-    config is resolved only when some item is a conversation."""
-    from types import SimpleNamespace
-
+    """A big retain is sliced into sub-batches unless scan chunking must read one of its items whole: a scan bank
+    in chunks mode or with batch extraction slices it like any other."""
     from hindsight_api.engine.memory_engine import MemoryEngine
 
-    resolved = []
-
-    def engine(chunking: str):
+    def engine(config: SimpleNamespace):
         async def resolve(bank_id, request_context, strategy):
-            resolved.append(bank_id)
-            return SimpleNamespace(retain_chunking=chunking)
+            return config
 
         return SimpleNamespace(_resolve_retain_config=resolve)
 
-    talk = [{"content": _session(6)}]
+    talk = [{"content": "plain prose"}, {"content": _session(6)}]
     prose = [{"content": "plain prose"}]
-    assert await MemoryEngine._reads_a_whole_document(engine("scan"), "b", None, None, talk)
-    assert not await MemoryEngine._reads_a_whole_document(engine("fixed"), "b", None, None, talk)
-    resolved.clear()
-    assert not await MemoryEngine._reads_a_whole_document(engine("scan"), "b", None, None, prose)
-    assert resolved == []
+    assert await MemoryEngine._reads_a_whole_document(engine(_config()), "b", None, None, talk)
+    assert not await MemoryEngine._reads_a_whole_document(engine(_config("fixed")), "b", None, None, talk)
+    assert not await MemoryEngine._reads_a_whole_document(engine(_config(mode="chunks")), "b", None, None, talk)
+    assert not await MemoryEngine._reads_a_whole_document(engine(_config(batch=True)), "b", None, None, talk)
+    assert not await MemoryEngine._reads_a_whole_document(engine(_config()), "b", None, None, prose)

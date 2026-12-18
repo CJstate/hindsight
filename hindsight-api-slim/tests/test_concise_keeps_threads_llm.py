@@ -4,10 +4,11 @@ Split across facts, "tried X" and "it was wrong, the answer is Y" are each usele
 half, and nothing says which attempt the verdict judged. The concise guidelines now say to keep such a thread in one
 fact, to put the correct result next to the attempt, and to leave "why" empty unless the text gives it.
 
-What a five-turn exchange can show is the verdict fact carrying the attempt's result, the reason the user gave and
-the correct value. gemma-4-26b-a4b did that before the change too, so this guards the behaviour rather than proving
-the change: the thread rule pays off on long sessions (whole tasks spread over dozens of turns), which the retain
-system evals measure. The "why" rule is not judged here: the model still adds a purpose of its own now and then.
+Regression check only: it would not have failed before the change. What a five-turn exchange can show is the
+verdict fact carrying the attempt's result, the reason the user gave and the correct value, and gemma-4-26b-a4b
+already did that. The thread rule pays off on long sessions (whole tasks spread over dozens of turns), measured by
+the retain system evals and the CL-Bench run in #7587. The "why" rule is not judged here: the model still adds a
+purpose of its own now and then. The speaker-name line is guarded by test_fact_extraction_speaker_source.py.
 """
 
 import json

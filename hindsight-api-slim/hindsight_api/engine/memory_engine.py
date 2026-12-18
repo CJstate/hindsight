@@ -842,7 +842,7 @@ from .retain.embedding_processing import format_readable_date
 from .retain.embedding_utils import EmbeddingsUnavailableError
 from .retain.fact_storage import _normalize_scopes
 from .retain.fold import FoldMemberRef
-from .retain.scan import is_conversation
+from .retain.scan import reads_whole_document
 from .retain.types import RetainBatchResult, RetainContentDict, merge_processed_content_tokens
 from .search.reranking import CrossEncoderReranker, apply_combined_scoring
 from .search.tag_resolution import MAX_VOCABULARY, TagResolutionError, needs_resolution, resolve_tag_groups
@@ -8043,10 +8043,10 @@ class MemoryEngine(MemoryEngineInterface):
         self, bank_id: str, request_context: "RequestContext", strategy: str | None, contents: list[RetainContentDict]
     ) -> bool:
         """Whether the bank's scan chunking keeps one of these items whole (a conversation), so the retain must not be
-        sliced. Cheap check first: the config is resolved only when an item is a conversation."""
-        if not any(is_conversation(c["content"]) for c in contents):
-            return False
-        return (await self._resolve_retain_config(bank_id, request_context, strategy)).retain_chunking == "scan"
+        sliced. The config first: it is cached, while telling a conversation apart parses every item, which a fixed
+        bank never needs. Same predicate as the orchestrator and the extractor (scan.reads_whole_document)."""
+        config = await self._resolve_retain_config(bank_id, request_context, strategy)
+        return any(reads_whole_document(config, c["content"]) for c in contents)
 
     async def _is_applied_append(self, contents: list[RetainContentDict]) -> bool:
         """Whether this is one queued append that an earlier run of its operation already stored.

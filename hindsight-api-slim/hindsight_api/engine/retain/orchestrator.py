@@ -76,16 +76,6 @@ class MemoryDefenseAllBlockedError(Exception):
 _WHOLE_DOCUMENT_CHARS = 2_000_000
 
 
-def _chunk_size(config: Any, content: str) -> int:
-    size = config.retain_chunk_size  # read first, so a wrong config object fails on the field it always needs
-    return _WHOLE_DOCUMENT_CHARS if reads_whole_document(config, content) else size
-
-
-def _structured_chunk_size(config: Any, content: str) -> int:
-    size = config.retain_structured_chunk_size
-    return _WHOLE_DOCUMENT_CHARS if reads_whole_document(config, content) else size
-
-
 async def _oracle_append_operation_metadata(
     conn: Any,
     table: str,
@@ -2363,20 +2353,25 @@ async def retain_batch(
     # handed the wrong config (StaticConfigProxy raises ConfigFieldAccessError,
     # an AttributeError subclass, for bank-configurable fields) — which re-chunks
     # at different boundaries and makes every stored chunk look changed. Fail loud.
-    # The chunk sizes are read per content (_chunk_size): scan chunking keeps a conversation whole.
+    # The chunk sizes are read per content (below): scan chunking keeps a conversation whole.
     # Same reasoning for the image cap: it moves chunk boundaries in exactly the
     # same way, so it must come from this resolved config too.
     max_attachments_per_chunk = config.retain_max_attachments_per_chunk
     all_pre_chunks: list[str] = []
     chunk_to_content: list[int] = []  # maps chunk index -> index into contents
     for content_idx, content in enumerate(contents):
+        # The sizes are read first, so a wrong config object fails on the fields it always needs; scan chunking
+        # keeps a conversation whole (decided once per content: telling a conversation apart parses it).
+        size, structured_size = config.retain_chunk_size, config.retain_structured_chunk_size
+        if reads_whole_document(config, content.content):
+            size = structured_size = _WHOLE_DOCUMENT_CHARS
         # Streamed, not materialised per content: `iter_chunks` yields each chunk as it is
         # cut, so the peak here is one chunk rather than the intermediate splits an eager
         # chunker builds for the whole body (a 45 MB one cost ~130 MB live before #3756).
         for chunk in fact_extraction.iter_chunks(
             content.content,
-            _chunk_size(config, content.content),
-            structured_chunk_size=_structured_chunk_size(config, content.content),
+            size,
+            structured_chunk_size=structured_size,
             max_attachments_per_chunk=max_attachments_per_chunk,
         ):
             all_pre_chunks.append(chunk)
@@ -5347,10 +5342,13 @@ def _chunk_contents_for_delta(contents: list[RetainContent], config) -> dict[int
     global_chunk_idx = 0
     # Same resolved-config invariant as the streaming path — see the note there.
     for content in contents:
+        size, structured_size = config.retain_chunk_size, config.retain_structured_chunk_size
+        if reads_whole_document(config, content.content):  # scan keeps a conversation whole (see above)
+            size = structured_size = _WHOLE_DOCUMENT_CHARS
         chunks = fact_extraction.chunk_text(
             content.content,
-            _chunk_size(config, content.content),
-            structured_chunk_size=_structured_chunk_size(config, content.content),
+            size,
+            structured_chunk_size=structured_size,
             max_attachments_per_chunk=config.retain_max_attachments_per_chunk,
         )
         for chunk_text in chunks:

@@ -17,12 +17,13 @@ ponytail: prose is not cut by topic; add paragraph units when that is measured.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -30,9 +31,17 @@ PIECE_CHAR_CAP = 40_000  # one extract call never reads more than this; a longer
 OUTLINE_HEAD_CHARS = 160  # how much of each turn the split call sees
 REPEATED_LINE_TURNS = 5  # a line in this many turns is boilerplate (rules, schemas re-sent every turn)
 MIN_PIECE_TURNS = 3
+# One split call reads at most this many outline lines (~200 chars each, ~50k tokens): a session with tens of
+# thousands of turns would otherwise build a multi-MB prompt that overflows the model and fails the retain forever.
+OUTLINE_WINDOW_TURNS = 1000
 
 M = TypeVar("M", bound=BaseModel)
-AskFn = Callable[[str, type[M], str], Awaitable[M]]
+
+
+class AskFn(Protocol):
+    """One LLM call whose reply is parsed into ``model``."""
+
+    def __call__(self, prompt: str, model: type[M], scope: str) -> Awaitable[M]: ...
 
 
 class _TurnLine(BaseModel):
@@ -96,11 +105,11 @@ def parse_turns(lines: list[str]) -> list[Turn]:
     return turns
 
 
-def outline(turns: list[Turn]) -> str:
+def outline(turns: list[Turn], first_id: int = 0) -> str:
     return "\n".join(
         f"#{i} {t.role[:1].upper()}{f' {t.at[:16]}' if t.at else ''} {len(t.text)}c | "
         f"{' '.join(t.text.split())[:OUTLINE_HEAD_CHARS]}"
-        for i, t in enumerate(turns)
+        for i, t in enumerate(turns, first_id)
     )
 
 
@@ -145,12 +154,25 @@ OUTLINE ({n} turns):
 {outline}"""
 
 
-def reads_whole_document(config: Any, content: str) -> bool:
-    """Whether retain must hand extraction this whole document rather than retain_chunk_size chunks: scan chunking
-    cuts a conversation itself. Any other text is chunked as usual (cutting prose by topic is not done yet).
+def scan_applies(config: Any) -> bool:
+    """Whether this config extracts through scan chunking. The one predicate the orchestrator (what it stores as one
+    chunk), the sub-batch check and the extractor all share: when they disagreed, a scan bank in ``chunks`` mode or
+    with batch extraction stored a conversation as one chunk and then extracted it in retain_chunk_size slices, whose
+    chunk indexes collided with the single stored chunk. Neither mode runs the per-piece extraction scan needs (chunks
+    makes no LLM call; the batch API submits whole requests up front), so both keep fixed chunking.
     Plain attribute access, like the chunk sizes it overrides: it moves chunk boundaries, so it must come from the
     resolved bank config, and a getattr default would silently fall back to fixed chunking on the wrong one."""
-    return config.retain_chunking == "scan" and is_conversation(content)
+    return (
+        config.retain_chunking == "scan"
+        and config.retain_extraction_mode != "chunks"
+        and not config.retain_batch_enabled
+    )
+
+
+def reads_whole_document(config: Any, content: str) -> bool:
+    """Whether retain must hand extraction this whole document rather than retain_chunk_size chunks: scan chunking
+    cuts a conversation itself. Any other text is chunked as usual (cutting prose by topic is not done yet)."""
+    return scan_applies(config) and is_conversation(content)
 
 
 async def split_pieces(turns: list[Turn], ask: AskFn) -> list[list[int]]:
@@ -158,8 +180,22 @@ async def split_pieces(turns: list[Turn], ask: AskFn) -> list[list[int]]:
     into consecutive pieces."""
     if len(turns) < 2 * MIN_PIECE_TURNS:
         return [list(range(len(turns)))]
-    split = await ask(SPLIT_PROMPT.format(n=len(turns), outline=outline(turns)), Split, "retain_scan_split")
-    return pieces_from_starts(turns, split.starts)
+    # ponytail: a window edge always starts a piece, so a task spanning it is cut in two; overlap windows if that
+    # shows up on real sessions. Turn ids are global, so each window's outline numbers its turns from its offset.
+    windows = range(0, len(turns), OUTLINE_WINDOW_TURNS)
+    splits = await asyncio.gather(
+        *(
+            ask(
+                SPLIT_PROMPT.format(
+                    n=len(turns[w : w + OUTLINE_WINDOW_TURNS]), outline=outline(turns[w : w + OUTLINE_WINDOW_TURNS], w)
+                ),
+                Split,
+                "retain_scan_split",
+            )
+            for w in windows
+        )
+    )
+    return pieces_from_starts(turns, [i for w, split in zip(windows, splits) for i in (w, *split.starts)])
 
 
 async def piece_texts(content: str, ask: AskFn) -> list[str]:

@@ -92,8 +92,13 @@ async def test_prose_on_the_same_bank_is_chunked_by_size(client, llm, scan_bank)
     assert len(prose_prompts) == chunks.total
 
 
-async def test_each_task_is_recallable(client, scan_bank):
+async def test_each_task_and_prose_chunk_is_one_stored_fact(client, scan_bank):
     memories = await client.memory.list_memories(scan_bank, limit=200)
-    texts = {item.text for item in memories.items}
+    prose_chunks = await client.documents.list_document_chunks(scan_bank, "prose")
+    # One fact per extraction call: one per task of the conversation, one per prose chunk (named by its first
+    # sentence, which is what the scripted extraction reads).
+    names = ["TaskAlpha", "TaskBeta", *(_PROSE.findall(c.chunk_text)[0] for c in prose_chunks.items)]
 
-    assert any("TaskAlpha" in t for t in texts) and any("TaskBeta" in t for t in texts), texts
+    assert sorted((item.fact_type, item.text) for item in memories.items) == sorted(
+        ("world", f"Worked on {name} | Involving: Alice") for name in names
+    )

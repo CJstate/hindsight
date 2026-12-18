@@ -58,3 +58,9 @@ def test_scan_chunking_keeps_a_conversation_whole_and_chunks_prose_as_usual():
     assert len(_chunk_contents_for_delta(_contents(turns), scan)) == 1
     assert len(_chunk_contents_for_delta(_contents("word. " * 5000), scan)) > 1
     assert len(_chunk_contents_for_delta(_contents(turns), dataclasses.replace(scan, retain_chunking="fixed"))) > 1
+    # chunks mode and batch extraction never run scan's per-piece extraction: they keep fixed chunking, so what is
+    # stored matches what is extracted.
+    assert (
+        len(_chunk_contents_for_delta(_contents(turns), dataclasses.replace(scan, retain_extraction_mode="chunks"))) > 1
+    )
+    assert len(_chunk_contents_for_delta(_contents(turns), dataclasses.replace(scan, retain_batch_enabled=True))) > 1

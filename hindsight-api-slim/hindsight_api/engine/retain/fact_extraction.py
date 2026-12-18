@@ -13,7 +13,7 @@ import re
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
-from typing import TYPE_CHECKING, Any, Literal, cast, get_args
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model, field_validator
 
@@ -37,7 +37,7 @@ from ..response_models import BATCH_TERMINAL_FAILURE_STATUSES, BatchRequest, Bat
 from ..stored_dates import bank_timezone, is_placeholder_date
 from ..structured_output import provider_json_schema, strict_json_schema
 from ..token_encoding import count_tokens, truncate_to_tokens
-from . import attachment_content
+from . import attachment_content, scan
 
 if TYPE_CHECKING:
     from ...config import HindsightConfig
@@ -3934,6 +3934,7 @@ def _extract_facts_chunks(
 
 
 _ASK_ATTEMPTS = 5
+_M = TypeVar("_M", bound=BaseModel)
 
 
 @dataclass
@@ -3944,7 +3945,7 @@ class _Asker:
     max_tokens: int
     usage: TokenUsage
 
-    async def _call(self, prompt: str, model: type[BaseModel], scope: str) -> Any:
+    async def _call(self, prompt: str, model: type[_M], scope: str) -> _M:
         r = await self.llm_config.call(
             messages=[{"role": "user", "content": prompt}],
             response_format=model,
@@ -3954,7 +3955,7 @@ class _Asker:
         self.usage = self.usage + r.usage
         return r.content if isinstance(r.content, model) else model.model_validate(r.content)
 
-    async def __call__(self, prompt: str, model: type[BaseModel], scope: str) -> Any:
+    async def __call__(self, prompt: str, model: type[_M], scope: str) -> _M:
         # Smaller models sometimes answer `{}` instead of the schema (seen with gemma-4 on LoCoMo; the provider's
         # reply check raises it as a ValidationError): ask again, and let the last attempt's error fail the retain
         # so the worker retries it (never drop a session).
@@ -3972,8 +3973,6 @@ async def _extract_facts_scan(
     """Scan chunking, then the ordinary fact extraction: cut each conversation into whole pieces
     (scan.piece_texts), then extract each piece as ONE chunk instead of retain_chunk_size slices. Other text passes
     through as fixed chunking would extract it. Facts and chunks are mapped back to the content item they came from."""
-    from . import scan
-
     ask = _Asker(llm_config, config.retain_max_completion_tokens, TokenUsage())
     split = await asyncio.gather(*(scan.piece_texts(c.content, ask) for c in contents))
     pieces: list[RetainContent] = []
@@ -4063,7 +4062,7 @@ async def extract_facts_from_contents(
     # Must come before the batch-API check so no LLM queue/locks are acquired
     if config.retain_extraction_mode == "chunks":
         return _extract_facts_chunks(contents, config)
-    if config.retain_chunking == "scan" and not config.retain_batch_enabled:
+    if scan.scan_applies(config):
         return await _extract_facts_scan(
             contents,
             llm_config,
