@@ -37,6 +37,27 @@ Hindsight 1.3.3 adds **scan chunking**, which cuts a conversation where one task
 
 <!-- truncate -->
 
+{/* TODO: replace VIDEO_ID with the release video's YouTube id */}
+<div
+  style={{
+    position: "relative",
+    paddingBottom: "56.25%",
+    height: 0,
+    margin: "1rem 0 2rem",
+    borderRadius: "8px",
+    overflow: "hidden",
+  }}
+>
+  <iframe
+    style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+    src="https://www.youtube.com/embed/VIDEO_ID"
+    title="What's new in Hindsight 1.3.3"
+    frameBorder="0"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowFullScreen
+  ></iframe>
+</div>
+
 - [**Scan chunking**](#scan-chunking): Retain cuts a conversation by task, so each memory holds the whole thread. A long session saves in about a minute instead of twenty.
 - [**Azure with Microsoft Entra ID**](#azure-with-microsoft-entra-id): No static API key for Azure OpenAI and Foundry.
 - [**Bulk delete and invalidate**](#bulk-delete-and-invalidate): Delete thousands of documents, or invalidate up to 1000 memories, in one call.
@@ -196,6 +217,7 @@ Reflect also ranks pages by keyword and meaning together, like the search API.
 - Deleting a memory can no longer deadlock graph maintenance.
 - Recall keeps a fast query plan on large banks, and vchord, pgroonga and pg_search searches stay bounded on large tables instead of scanning the whole index.
 - `%` and `_` in search text are matched literally, not as wildcards.
+- Braces in a bank's missions and custom retain instructions reach the model as written. Nested JSON in an observations mission no longer breaks consolidation.
 - With `abstain`, reflect searches and reasons as usual and returns nothing only when it finds nothing.
 - Every LLM provider repairs small JSON mistakes before retrying.
 - Gemini context caching works again with `google-genai` 3.x.
