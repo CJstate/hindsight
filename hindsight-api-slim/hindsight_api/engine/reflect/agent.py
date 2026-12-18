@@ -184,6 +184,12 @@ _ABSTAIN_DIRECTIVE = (
 # A parallel round's recall, when the decision model will prune it: wide enough that a decision
 # the fused order ranks low still reaches the decision model, which re-ranks and cuts it.
 _ROUND_RECALL_MAX_TOKENS = 8192
+# How much of the caller's context the decision model reads with the request (rank, cut and the
+# "is this enough?" verdict), from its head. The rank puts the request in both its state and its
+# instructions, so an unbounded context would crowd out the candidates. 6000 characters (~1.5k
+# tokens) holds the head of the session watcher's situation: its earlier requests (2 x 1000), its
+# latest step and its request (3000), which it puts before the files and notes that follow.
+_DECISION_CONTEXT_MAX_CHARS = 6000
 
 DEFAULT_MAX_ITERATIONS = 10
 
@@ -1259,6 +1265,15 @@ async def _run_reflect_agent_inner(
             directives_applied=directives_applied,
         )
 
+    # What the decision model judges evidence against: the request and the context it came with.
+    # It used to be the request alone, which assumed the request says what it is about. The session
+    # watcher's request is a fixed question ("what do you know that could help my latest step?") with
+    # the work in the context, so the ranker read 83 candidates against a question naming no task,
+    # ranked decoys first, and the cut dropped the two memories holding the amended rule.
+    decision_request = (
+        f"{query}\n\n## Context\n{context[:_DECISION_CONTEXT_MAX_CHARS]}" if context and context.strip() else query
+    )
+
     async def _decision_says_sufficient(
         evidence: str, trace_scope: str, pictures: list[EvidenceImage] | None = None
     ) -> bool:
@@ -1270,14 +1285,14 @@ async def _run_reflect_agent_inner(
         assert evidence_is_sufficient_fn is not None
         decision_start = time.perf_counter()
         try:
-            # Judged against the request itself, not the distilled search query: that query is
+            # Judged against the request (with its context), not the distilled search query: that query is
             # a retrieval aid and can ask for more than the request does ("implementation logic
             # and policy"), which read as "partly answered" on evidence the request was happy with.
             # The pictures go along when there are some: an answer only a picture holds read as
             # "not enough", and bought a round the evidence did not need.
             if pictures:
-                return await evidence_is_sufficient_fn(query, evidence, pictures=pictures)
-            return await evidence_is_sufficient_fn(query, evidence)
+                return await evidence_is_sufficient_fn(decision_request, evidence, pictures=pictures)
+            return await evidence_is_sufficient_fn(decision_request, evidence)
         except OperationCancelledError:
             raise
         except Exception as e:
@@ -1298,11 +1313,11 @@ async def _run_reflect_agent_inner(
         if prune_evidence_fn is None:
             return tool_results
         prune_start = time.perf_counter()
-        # Ranked against the request itself, not the distilled query: the request says what to
+        # Ranked against the request (with its context), not the distilled query: the request says what to
         # prefer ("decisions, never the current implementation"), and pruning on the short query
         # kept the later commit that undid a decision as readily as the decision (sde-bench
         # dedupe-history), so the answer reported the decision as superseded.
-        pruned = await _prune_round(query, tool_results, prune_evidence_fn, reflect_id, tz)
+        pruned = await _prune_round(decision_request, tool_results, prune_evidence_fn, reflect_id, tz)
         _record_llm({"scope": "decision_prune", "duration_ms": int((time.perf_counter() - prune_start) * 1000)})
         return pruned
 
