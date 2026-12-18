@@ -64,7 +64,7 @@ class BankTemplateConfig(BaseModel):
         description="Fact extraction mode: 'concise' (default), 'verbose', 'custom', 'verbatim', or 'chunks'",
     )
     retain_chunking: str | None = Field(
-        default=None, description="How retain cuts a document before extraction (experimental): fixed or story"
+        default=None, description="How retain cuts a document before extraction (experimental): fixed or scan"
     )
     retain_custom_instructions: str | None = Field(
         default=None, description="Custom extraction prompt (when mode='custom')"

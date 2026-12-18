@@ -70,7 +70,7 @@ class MemoryDefenseAllBlockedError(Exception):
         super().__init__(f"all {len(violations)} items blocked by Memory Defense policy")
 
 
-# Story chunking reads a whole conversation at once and cuts it itself (see engine/retain/stories.py), so a
+# Scan chunking reads a whole conversation at once and cuts it itself (see engine/retain/scan.py), so a
 # conversation is stored as one chunk here; any other text is chunked as usual.
 # ponytail: a conversation over this size is still cut, each part split alone.
 _WHOLE_DOCUMENT_CHARS = 2_000_000
@@ -636,7 +636,7 @@ from . import timing as _timing
 from .embedding_coalescer import CoalescingEmbedder
 from .entity_labels import label_tag_keys
 from .memory_budget import PRODUCER_WAITING, RetainMemoryBudget, estimate_chunk_bytes
-from .stories import reads_whole_document
+from .scan import reads_whole_document
 from .types import (
     CausalRelation,
     ChunkMetadata,
@@ -2363,7 +2363,7 @@ async def retain_batch(
     # handed the wrong config (StaticConfigProxy raises ConfigFieldAccessError,
     # an AttributeError subclass, for bank-configurable fields) — which re-chunks
     # at different boundaries and makes every stored chunk look changed. Fail loud.
-    # The chunk sizes are read per content (_chunk_size): story chunking keeps a conversation whole.
+    # The chunk sizes are read per content (_chunk_size): scan chunking keeps a conversation whole.
     # Same reasoning for the image cap: it moves chunk boundaries in exactly the
     # same way, so it must come from this resolved config too.
     max_attachments_per_chunk = config.retain_max_attachments_per_chunk

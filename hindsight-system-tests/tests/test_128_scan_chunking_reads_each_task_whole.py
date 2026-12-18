@@ -1,7 +1,7 @@
-"""A bank on story chunking reads each task of a conversation whole, and still cuts prose by size.
+"""A bank on scan chunking reads each task of a conversation whole, and still cuts prose by size.
 
 Fixed chunking cuts every retain_chunk_size characters, so a task's request, attempts and verdict land in different
-extraction calls. With ``retain_chunking: story`` a conversation (JSON lines of turns) gets one call that says where
+extraction calls. With ``retain_chunking: scan`` a conversation (JSON lines of turns) gets one call that says where
 each task starts, then one extraction call per task with every turn of it. Three things must hold together:
 
 - the conversation is split once, and each task reaches the model whole, never mixed with the next one;
@@ -46,10 +46,10 @@ class Split(BaseModel):
 
 
 @pytest.fixture
-async def story_bank(client, llm, bank_id, settled) -> str:
+async def scan_bank(client, llm, bank_id, settled) -> str:
     await client.acreate_bank(bank_id=bank_id, name="Alice")
     await client.banks.update_bank_config(
-        bank_id, {"updates": {"retain_chunking": "story", "retain_chunk_size": CHUNK_SIZE}}
+        bank_id, {"updates": {"retain_chunking": "scan", "retain_chunk_size": CHUNK_SIZE}}
     )
 
     def one_fact_naming_the_task(request):
@@ -58,7 +58,7 @@ async def story_bank(client, llm, bank_id, settled) -> str:
         name = next((t for t in ("TaskAlpha", "TaskBeta") if t in text), None) or _PROSE.findall(text)[0]
         return extracted(fact(f"Worked on {name}", who="Alice", entities=["Alice"]))
 
-    llm.on_step("story_split").returns(Split(starts=TASK_STARTS))
+    llm.on_step("scan_split").returns(Split(starts=TASK_STARTS))
     llm.on_step("extract_facts").answers_with(one_fact_naming_the_task)
     llm.on_step("consolidate").returns(consolidation())
 
@@ -68,32 +68,32 @@ async def story_bank(client, llm, bank_id, settled) -> str:
     return bank_id
 
 
-async def test_the_conversation_is_split_once_and_each_task_reaches_the_model_whole(llm, story_bank):
-    assert len(llm.prompts_for("story_split")) == 1, "prose must not be sent to the split call"
+async def test_the_conversation_is_split_once_and_each_task_reaches_the_model_whole(llm, scan_bank):
+    assert len(llm.prompts_for("scan_split")) == 1, "prose must not be sent to the split call"
 
     turns_seen = [[int(t) for t in _TURN.findall(p)] for p in llm.prompts_for("extract_facts") if "Turn" in p]
     assert sorted(turns_seen) == [list(range(0, 6)), list(range(6, TURNS))]
 
 
-async def test_the_conversation_is_stored_as_sent_in_one_chunk(client, story_bank):
-    document = await client.documents.get_document(story_bank, "talk")
-    chunks = await client.documents.list_document_chunks(story_bank, "talk")
+async def test_the_conversation_is_stored_as_sent_in_one_chunk(client, scan_bank):
+    document = await client.documents.get_document(scan_bank, "talk")
+    chunks = await client.documents.list_document_chunks(scan_bank, "talk")
 
     assert document.original_text == CONVERSATION
     assert chunks.total == 1
     assert chunks.items[0].chunk_text == CONVERSATION
 
 
-async def test_prose_on_the_same_bank_is_chunked_by_size(client, llm, story_bank):
-    chunks = await client.documents.list_document_chunks(story_bank, "prose")
+async def test_prose_on_the_same_bank_is_chunked_by_size(client, llm, scan_bank):
+    chunks = await client.documents.list_document_chunks(scan_bank, "prose")
     prose_prompts = [p for p in llm.prompts_for("extract_facts") if "Turn" not in p]
 
     assert chunks.total > 1
     assert len(prose_prompts) == chunks.total
 
 
-async def test_each_task_is_recallable(client, story_bank):
-    memories = await client.memory.list_memories(story_bank, limit=200)
+async def test_each_task_is_recallable(client, scan_bank):
+    memories = await client.memory.list_memories(scan_bank, limit=200)
     texts = {item.text for item in memories.items}
 
     assert any("TaskAlpha" in t for t in texts) and any("TaskBeta" in t for t in texts), texts

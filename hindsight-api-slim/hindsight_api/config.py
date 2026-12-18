@@ -2130,9 +2130,9 @@ DEFAULT_RETAIN_OPTIONAL_FACT_DIMENSIONS = False
 DEFAULT_RETAIN_EXTRACTION_MODE = "concise"  # Extraction mode: "concise", "verbose", or "custom"
 RETAIN_EXTRACTION_MODES = ("concise", "verbose", "custom", "verbatim", "chunks")  # Allowed extraction modes
 # How retain cuts a document before extraction (experimental). "fixed": every retain_chunk_size characters.
-# "story": a conversation is cut where one story (task, topic) ends and the next begins, from a one-line-per-turn
-# outline, and each story is extracted whole (engine/retain/stories.py); other text is cut as "fixed".
-RETAIN_CHUNKING_MODES = ("fixed", "story")
+# "scan": a conversation is cut where one topic (task, subject) ends and the next begins, from a one-line-per-turn
+# outline, and each piece is extracted whole (engine/retain/scan.py); other text is cut as "fixed".
+RETAIN_CHUNKING_MODES = ("fixed", "scan")
 DEFAULT_RETAIN_CHUNKING = "fixed"
 DEFAULT_RETAIN_MISSION = None  # Declarative spec of what to retain (injected into any extraction mode)
 DEFAULT_RETAIN_CUSTOM_INSTRUCTIONS = None  # Custom extraction guidelines (only used when mode="custom")

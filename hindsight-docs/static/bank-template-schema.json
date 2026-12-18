@@ -52,7 +52,7 @@
             }
           ],
           "default": null,
-          "description": "How retain cuts a document before extraction (experimental): fixed or story",
+          "description": "How retain cuts a document before extraction (experimental): fixed or scan",
           "title": "Retain Chunking"
         },
         "retain_custom_instructions": {

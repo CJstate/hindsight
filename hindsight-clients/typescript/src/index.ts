@@ -980,7 +980,7 @@ export class HindsightClient {
       reflectMission?: string;
       retainMission?: string;
       retainExtractionMode?: string;
-      /** How retain cuts a document before extraction (experimental): 'fixed' or 'story'. */
+      /** How retain cuts a document before extraction (experimental): 'fixed' or 'scan'. */
       retainChunking?: string;
       retainCustomInstructions?: string;
       retainChunkSize?: number;

@@ -1347,7 +1347,8 @@ tried, what it produced, and how it was judged or turned out is ONE fact, in ord
 Never split a thread: an attempt without its result, or a verdict without what produced it, is useless later.
 A thread may take up to five sentences, as long as every sentence carries specific information.
 When the text gives the correct result for an attempt, put it in that same fact.
-Leave "why" as "N/A" unless the text itself says why; never write your own guess at a cause."""
+Leave "why" as "N/A" unless the text itself says why; never write your own guess at a cause.
+A merged fact still names each speaker as the Context names them ("Paul's rule", not "User's rule")."""
 
 # Concise mode examples
 _CONCISE_EXAMPLES = """
@@ -3937,7 +3938,7 @@ _ASK_ATTEMPTS = 5
 
 @dataclass
 class _Asker:
-    """One LLM call with a typed reply for story chunking, and the tokens it spent."""
+    """One LLM call with a typed reply for scan chunking, and the tokens it spent."""
 
     llm_config: "AnyLLMProvider"
     max_tokens: int
@@ -3961,24 +3962,24 @@ class _Asker:
             try:
                 return await self._call(prompt, model, scope)
             except ValidationError as e:
-                logger.warning("[STORY] %s attempt %d: reply did not match %s: %s", scope, attempt, model.__name__, e)
+                logger.warning("[SCAN] %s attempt %d: reply did not match %s: %s", scope, attempt, model.__name__, e)
         return await self._call(prompt, model, scope)
 
 
-async def _extract_facts_story(
+async def _extract_facts_scan(
     contents: list[RetainContent], llm_config: "AnyLLMProvider", config: "HindsightConfig", **extract_kwargs: Any
 ) -> ExtractionResult:
-    """Story chunking, then the ordinary fact extraction: cut each conversation into whole stories
-    (stories.piece_texts), then extract each piece as ONE chunk instead of retain_chunk_size slices. Other text passes
+    """Scan chunking, then the ordinary fact extraction: cut each conversation into whole pieces
+    (scan.piece_texts), then extract each piece as ONE chunk instead of retain_chunk_size slices. Other text passes
     through as fixed chunking would extract it. Facts and chunks are mapped back to the content item they came from."""
-    from . import stories
+    from . import scan
 
     ask = _Asker(llm_config, config.retain_max_completion_tokens, TokenUsage())
-    split = await asyncio.gather(*(stories.piece_texts(c.content, ask) for c in contents))
+    split = await asyncio.gather(*(scan.piece_texts(c.content, ask) for c in contents))
     pieces: list[RetainContent] = []
     origin: list[int] = []
     for i, (content, texts) in enumerate(zip(contents, split)):
-        if not stories.is_conversation(content.content):
+        if not scan.is_conversation(content.content):
             # Prose arrives already cut into retain_chunk_size chunks (the orchestrator keeps only conversations
             # whole): extract it exactly as fixed chunking would, neighbour context included.
             pieces.append(content)
@@ -4000,8 +4001,8 @@ async def _extract_facts_story(
     whole = dataclasses.replace(
         config,
         retain_chunking="fixed",
-        retain_chunk_size=stories.PIECE_CHAR_CAP,
-        retain_structured_chunk_size=stories.PIECE_CHAR_CAP,
+        retain_chunk_size=scan.PIECE_CHAR_CAP,
+        retain_structured_chunk_size=scan.PIECE_CHAR_CAP,
     )
     result = await extract_facts_from_contents(pieces, llm_config, whole, **extract_kwargs)
     # The orchestrator stored each content item as ONE chunk (it does not chunk a conversation in this mode), so every
@@ -4062,8 +4063,8 @@ async def extract_facts_from_contents(
     # Must come before the batch-API check so no LLM queue/locks are acquired
     if config.retain_extraction_mode == "chunks":
         return _extract_facts_chunks(contents, config)
-    if config.retain_chunking == "story" and not config.retain_batch_enabled:
-        return await _extract_facts_story(
+    if config.retain_chunking == "scan" and not config.retain_batch_enabled:
+        return await _extract_facts_scan(
             contents,
             llm_config,
             config,

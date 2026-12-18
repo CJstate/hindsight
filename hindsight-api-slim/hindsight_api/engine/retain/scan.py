@@ -1,9 +1,10 @@
-"""`story` retain chunking (experimental): cut a conversation into whole stories before fact extraction.
+"""`scan` retain chunking (experimental): cut a conversation into whole pieces before fact extraction.
 
 `fixed` chunking cuts a document every retain_chunk_size characters, wherever that lands, so a problem, what was
 tried, its result and how it was judged often end up in different chunks and the extractor never sees the whole
-story. `story` chunking reads a compact outline of the conversation (one line per turn), asks the retain LLM where
-each piece of work starts, and hands each piece whole to the ordinary fact extraction (any extraction mode).
+thread. `scan` chunking first scans a compact outline of the whole conversation (one line per turn), asks the
+retain LLM where each piece of work starts, and hands each piece whole to the ordinary fact extraction (any
+extraction mode).
 
 What the code decides rather than the model: pieces cannot overlap or leave gaps (the split returns only start
 turns), a piece under 3 turns joins a neighbour (a verdict cut off from its task), and no piece exceeds
@@ -145,11 +146,11 @@ OUTLINE ({n} turns):
 
 
 def reads_whole_document(config: Any, content: str) -> bool:
-    """Whether retain must hand extraction this whole document rather than retain_chunk_size chunks: story chunking
+    """Whether retain must hand extraction this whole document rather than retain_chunk_size chunks: scan chunking
     cuts a conversation itself. Any other text is chunked as usual (cutting prose by topic is not done yet).
     Plain attribute access, like the chunk sizes it overrides: it moves chunk boundaries, so it must come from the
     resolved bank config, and a getattr default would silently fall back to fixed chunking on the wrong one."""
-    return config.retain_chunking == "story" and is_conversation(content)
+    return config.retain_chunking == "scan" and is_conversation(content)
 
 
 async def split_pieces(turns: list[Turn], ask: AskFn) -> list[list[int]]:
@@ -157,7 +158,7 @@ async def split_pieces(turns: list[Turn], ask: AskFn) -> list[list[int]]:
     into consecutive pieces."""
     if len(turns) < 2 * MIN_PIECE_TURNS:
         return [list(range(len(turns)))]
-    split = await ask(SPLIT_PROMPT.format(n=len(turns), outline=outline(turns)), Split, "retain_story_split")
+    split = await ask(SPLIT_PROMPT.format(n=len(turns), outline=outline(turns)), Split, "retain_scan_split")
     return pieces_from_starts(turns, split.starts)
 
 

@@ -631,7 +631,7 @@ export type BankTemplateConfig = {
   /**
    * Retain Chunking
    *
-   * How retain cuts a document before extraction (experimental): fixed or story
+   * How retain cuts a document before extraction (experimental): fixed or scan
    */
   retain_chunking?: string | null;
   /**

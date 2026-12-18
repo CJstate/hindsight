@@ -842,7 +842,7 @@ from .retain.embedding_processing import format_readable_date
 from .retain.embedding_utils import EmbeddingsUnavailableError
 from .retain.fact_storage import _normalize_scopes
 from .retain.fold import FoldMemberRef
-from .retain.stories import is_conversation
+from .retain.scan import is_conversation
 from .retain.types import RetainBatchResult, RetainContentDict, merge_processed_content_tokens
 from .search.reranking import CrossEncoderReranker, apply_combined_scoring
 from .search.tag_resolution import MAX_VOCABULARY, TagResolutionError, needs_resolution, resolve_tag_groups
@@ -8042,11 +8042,11 @@ class MemoryEngine(MemoryEngineInterface):
     async def _reads_a_whole_document(
         self, bank_id: str, request_context: "RequestContext", strategy: str | None, contents: list[RetainContentDict]
     ) -> bool:
-        """Whether the bank's story chunking keeps one of these items whole (a conversation), so the retain must not be
+        """Whether the bank's scan chunking keeps one of these items whole (a conversation), so the retain must not be
         sliced. Cheap check first: the config is resolved only when an item is a conversation."""
         if not any(is_conversation(c["content"]) for c in contents):
             return False
-        return (await self._resolve_retain_config(bank_id, request_context, strategy)).retain_chunking == "story"
+        return (await self._resolve_retain_config(bank_id, request_context, strategy)).retain_chunking == "scan"
 
     async def _is_applied_append(self, contents: list[RetainContentDict]) -> bool:
         """Whether this is one queued append that an earlier run of its operation already stored.
@@ -8170,7 +8170,7 @@ class MemoryEngine(MemoryEngineInterface):
             retain_session is None
             and total_tokens > tokens_per_batch
             and not await self._is_applied_append(contents)
-            # Story chunking reads a whole conversation at once: slicing it here would hand it ~3k-char pieces,
+            # Scan chunking reads a whole conversation at once: slicing it here would hand it ~3k-char pieces,
             # one after another (seen on a 900k-char CL-Bench session: 433 slices). Checked last, so the config
             # is resolved only for a retain that would otherwise be split.
             and not await self._reads_a_whole_document(bank_id, request_context, strategy, contents)

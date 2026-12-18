@@ -50,11 +50,11 @@ def test_delta_chunking_uses_resolved_chunk_size():
     assert len(at_12k) < len(at_3k)
 
 
-def test_story_chunking_keeps_a_conversation_whole_and_chunks_prose_as_usual():
-    """A story bank stores a conversation as one chunk (story chunking cuts it itself); prose is still cut."""
+def test_scan_chunking_keeps_a_conversation_whole_and_chunks_prose_as_usual():
+    """A scan bank stores a conversation as one chunk (scan chunking cuts it itself); prose is still cut."""
     turns = "\n".join(json.dumps({"role": "user", "content": "word. " * 200}) for _ in range(20))
-    story = dataclasses.replace(_get_raw_config(), retain_chunking="story", retain_chunk_size=1000)
+    scan = dataclasses.replace(_get_raw_config(), retain_chunking="scan", retain_chunk_size=1000)
 
-    assert len(_chunk_contents_for_delta(_contents(turns), story)) == 1
-    assert len(_chunk_contents_for_delta(_contents("word. " * 5000), story)) > 1
-    assert len(_chunk_contents_for_delta(_contents(turns), dataclasses.replace(story, retain_chunking="fixed"))) > 1
+    assert len(_chunk_contents_for_delta(_contents(turns), scan)) == 1
+    assert len(_chunk_contents_for_delta(_contents("word. " * 5000), scan)) > 1
+    assert len(_chunk_contents_for_delta(_contents(turns), dataclasses.replace(scan, retain_chunking="fixed"))) > 1

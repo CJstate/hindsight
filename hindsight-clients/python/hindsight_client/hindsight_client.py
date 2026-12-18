@@ -4093,7 +4093,7 @@ class Hindsight:
                 during reflect. -1 to disable (default: -1).
             retain_mission: Steers what gets extracted during retain().
             retain_extraction_mode: Fact extraction mode: 'concise', 'verbose', or 'custom'.
-            retain_chunking: How retain cuts a document before extraction (experimental): 'fixed' or 'story'.
+            retain_chunking: How retain cuts a document before extraction (experimental): 'fixed' or 'scan'.
             retain_custom_instructions: Custom extraction prompt (only active when mode is 'custom').
             retain_chunk_size: Target maximum characters for each content chunk during retain.
             retain_structured_chunk_size: Maximum characters for a single JSONL line or conversation
