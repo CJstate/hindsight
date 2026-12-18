@@ -179,7 +179,7 @@ async def split_pieces(turns: list[Turn], ask: AskFn) -> list[list[int]]:
     """One call reads the outline and says where each piece of work starts; the code turns that
     into consecutive pieces."""
     if len(turns) < 2 * MIN_PIECE_TURNS:
-        return [list(range(len(turns)))]
+        return pieces_from_starts(turns, [])  # too short to split, but still under PIECE_CHAR_CAP
     # ponytail: a window edge always starts a piece, so a task spanning it is cut in two; overlap windows if that
     # shows up on real sessions. Turn ids are global, so each window's outline numbers its turns from its offset.
     windows = range(0, len(turns), OUTLINE_WINDOW_TURNS)

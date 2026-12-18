@@ -155,3 +155,15 @@ async def test_a_scan_bank_never_slices_a_conversation_into_sub_batches():
     assert not await MemoryEngine._reads_a_whole_document(engine(_config(mode="chunks")), "b", None, None, talk)
     assert not await MemoryEngine._reads_a_whole_document(engine(_config(batch=True)), "b", None, None, talk)
     assert not await MemoryEngine._reads_a_whole_document(engine(_config()), "b", None, None, prose)
+
+
+@pytest.mark.asyncio
+async def test_a_session_too_short_to_split_still_keeps_pieces_under_the_cap():
+    big = "x" * (scan.PIECE_CHAR_CAP // 2 + 1)
+    content = "\n".join(json.dumps({"role": "user", "content": big}) for _ in range(4))
+
+    async def ask(prompt, model, scope):
+        raise AssertionError("a session this short is not sent to the split call")
+
+    pieces = await scan.split_pieces(scan.parse_turns(scan.turn_lines(content)), ask)
+    assert pieces == [[0], [1], [2], [3]]
