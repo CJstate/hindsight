@@ -7,6 +7,10 @@ hide_table_of_contents: true
 tags: [release]
 ---
 
+import Figure from '@site/src/components/Figure';
+import scanFigure from '@site/figures/retain-scan-chunking.json';
+import entraFigure from '@site/figures/azure-entra.json';
+
 export const Bars = ({ unit, rows }) => {
   const max = Math.max(...rows.map((r) => r.value));
   return (
@@ -45,7 +49,9 @@ Hindsight 1.3.3 adds **scan chunking**, which cuts a conversation where one task
 
 Retain cuts every document into chunks of about 3,000 characters and extracts each chunk on its own. On a conversation that splits a thread: the task, what was tried, what it produced and how it was judged end up in different extraction calls, so no single memory holds the whole story. Long sessions are also slow, because one 925k-character coding session becomes about 460 extraction calls.
 
-Set the bank's `retain_chunking` to `scan` (experimental) and Hindsight reads the conversation first. One LLM call looks at a one-line-per-turn outline and marks where each task or topic starts. Each piece then goes through normal fact extraction as one chunk, in any extraction mode. Pieces stay between 3 turns and 40k characters. Anything that isn't a conversation (prose, markdown, a single JSON object) is cut by size as before. A conversation is JSON lines or a JSON array of `{"content", "role"?, "timestamp"?}` turns.
+Set the bank's `retain_chunking` to `scan` (experimental) and Hindsight reads the conversation first. One LLM call looks at a one-line-per-turn outline and marks where each task or topic starts. Each piece then goes through normal fact extraction as one chunk. Pieces stay between 3 turns and 40k characters. Anything that isn't a conversation (prose, markdown, a single JSON object) is cut by size as before. A conversation is JSON lines or a JSON array of `{"content", "role"?, "timestamp"?}` turns.
+
+<Figure doc={scanFigure} />
 
 On that 925k-character coding session:
 
@@ -58,11 +64,13 @@ Scan writes about 4.5× fewer memories, each holding more of the thread. On LoCo
 
 The concise extraction prompt also keeps threads whole now, whatever chunking you use: an attempt and its result, and the verdict on it, stay in one fact.
 
-`fixed` stays the default. Set `scan` with `HINDSIGHT_API_RETAIN_CHUNKING`, per bank through the bank config API, or with the **Chunking** selector in the bank's retain settings in the control plane. See [Configuration](/developer/configuration).
+`fixed` stays the default. Set `scan` with `HINDSIGHT_API_RETAIN_CHUNKING`, per bank through the bank config API, or with the **Chunking** selector in the bank's retain settings in the control plane. See [`retain_chunking`](/developer/api/memory-banks#retain-chunking).
 
 ## Azure with Microsoft Entra ID
 
-Set the API key to `azure-entra` and Hindsight fetches a Microsoft Entra ID token for each request instead of sending a static key. It picks up a service principal (certificate or secret), workload or managed identity, or `az login`. There is no key to rotate or leak: access follows the identity's Azure role. It works for the OpenAI LLM provider, OpenAI embeddings, the Cohere-compatible reranker and image OCR. See [Azure OpenAI setup](/developer/models#azure-openai-setup).
+Set the API key to `azure-entra` and Hindsight sends a Microsoft Entra ID token instead of a static key, and renews it before it expires. It picks up a service principal (certificate or secret), workload or managed identity, or `az login`. There is no key to rotate or leak: access follows the identity's Azure role. It works for the OpenAI LLM provider, OpenAI embeddings, the Cohere-compatible reranker and image OCR. See [Azure OpenAI setup](/developer/models#azure-openai-setup).
+
+<Figure doc={entraFigure} />
 
 ## Bulk delete and invalidate
 
@@ -70,12 +78,12 @@ Set the API key to `azure-entra` and Hindsight fetches a Microsoft Entra ID toke
 
 Before, cleaning up a set of documents meant a client loop: one delete at a time, waiting after each for the bank's graph maintenance to finish so two writes would not deadlock. A user removing 7,297 old git-diff documents measured 1 to 1.6 s per document, about **3 hours** of serial calls. Now it is one request:
 
-| Removing a set of documents | Before (one call per document)     | Now (bulk delete)            |
-| --------------------------- | ---------------------------------- | ---------------------------- |
-| Requests                    | one per document, sent in sequence | **one**                      |
-| Graph maintenance runs      | one per document                   | **one**, at the end          |
-| Preview of what goes        | count it by hand                   | **`dry_run`**                |
-| Progress                    | the client's own log               | **one operation to watch**   |
+| Documents | One `DELETE` per document | One bulk delete | Speedup  | Jobs queued |
+| --------- | ------------------------- | --------------- | -------- | ----------- |
+| 200       | 1.13 s                    | 0.07 s          | **~15×** | 240 → 2     |
+| 1000      | 8.49 s                    | 0.53 s          | **~16×** | 1200 → 2    |
+
+_Local Postgres, each document with 3 facts and one observation per 5 documents. Background jobs are counted, not run, so the times are the request work only. A real one-by-one loop also waits for each graph maintenance run, which is where the user's hours went._
 
 `POST /v1/default/banks/{bank_id}/memories/invalidate` retires up to 1000 memories in one call, with an optional reason. Each memory is invalidated just as the single-memory call does, in one transaction, and each ID gets its own status, so an unknown ID does not stop the rest. Invalidating 1000 memories:
 
