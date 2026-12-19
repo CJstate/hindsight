@@ -3339,6 +3339,15 @@ def test_the_worker_memory_cap_follows_the_machine_unless_set(monkeypatch):
     assert media._worker_address_space() == 3000 << 20
 
 
+def test_worker_initializer_is_a_noop_on_windows(monkeypatch):
+    # On native Windows the `resource` module does not exist. The worker pool initializer ran
+    # `import resource` unconditionally, so every PDF/DOCX/XLSX/PPTX ingest failed with
+    # ModuleNotFoundError before a page was rendered (#7732). It must be a no-op there.
+    monkeypatch.setattr(media.os, "name", "nt")
+    monkeypatch.setitem(sys.modules, "resource", None)  # import resource -> ModuleNotFoundError, as on Windows
+    media._first_to_kill(1 << 30)  # must not raise
+
+
 def test_an_office_file_queued_behind_one_that_kills_the_converter_still_converts():
     # The cluster sweep's 51535.xls ran the container out of memory and the kernel killed the converter: a 9 KB
     # spreadsheet waiting behind it failed too. A call the dead worker broke is retried alone.

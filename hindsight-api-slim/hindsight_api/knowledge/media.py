@@ -620,6 +620,8 @@ def _worker_address_space() -> int:
 def _first_to_kill(address_space: int) -> None:
     """In the worker: its address space is capped (``_worker_address_space``), and when memory runs out
     anyway the kernel kills this process, not the server it works for. Linux only; elsewhere a no-op."""
+    if os.name == "nt":
+        return  # Windows has no `resource` module; the Linux-only cap and oom adjustment do not apply
     import resource
 
     if address_space > 0:
