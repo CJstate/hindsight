@@ -114,11 +114,11 @@ def _load_settings_file(path: str, config: dict) -> None:
     if not os.path.exists(path):
         return
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8-sig") as f:
             file_config = json.load(f)
         config.update({k: v for k, v in file_config.items() if v is not None})
     except (json.JSONDecodeError, OSError) as e:
-        debug_log(config, f"Failed to load {path}: {e}")
+        print(f"[Hindsight] Warning: failed to load {path}: {e}", file=sys.stderr)
 
 
 def load_config() -> dict:

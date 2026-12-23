@@ -49,6 +49,23 @@ class TestLoadConfig:
         assert config["bankId"] == "test-bank"
         assert config["debug"] is True
 
+    def test_settings_file_with_utf8_bom_is_loaded(self, monkeypatch, tmp_path):
+        settings_path = tmp_path / "settings.json"
+        settings_path.write_text("\ufeff" + json.dumps({"bankId": "bom-bank"}), encoding="utf-8")
+        monkeypatch.setenv("CURSOR_PLUGIN_ROOT", str(tmp_path))
+        monkeypatch.setattr("os.path.expanduser", lambda _: str(tmp_path / "fakehome"))
+        config = load_config()
+        assert config["bankId"] == "bom-bank"
+
+    def test_malformed_settings_file_warns_on_stderr(self, monkeypatch, tmp_path, capsys):
+        settings_path = tmp_path / "settings.json"
+        settings_path.write_text("{broken", encoding="utf-8")
+        monkeypatch.setenv("CURSOR_PLUGIN_ROOT", str(tmp_path))
+        monkeypatch.setattr("os.path.expanduser", lambda _: str(tmp_path / "fakehome"))
+        load_config()
+        captured = capsys.readouterr()
+        assert "failed to load" in captured.err.lower()
+
     def test_user_config_overrides_plugin_settings(self, monkeypatch, tmp_path):
         # Plugin settings
         plugin_settings = {"bankId": "plugin-bank", "debug": False}

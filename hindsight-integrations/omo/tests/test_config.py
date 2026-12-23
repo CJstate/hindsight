@@ -58,6 +58,21 @@ class TestLoadConfig:
         assert cfg["recallBudget"] == "high"
         assert cfg["bankId"] == "my-bank"
 
+    def test_settings_json_with_utf8_bom_is_loaded(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("PLUGIN_ROOT", str(tmp_path))
+        (tmp_path / "settings.json").write_bytes(
+            b"\xef\xbb\xbf" + json.dumps({"bankId": "bom-bank"}).encode("utf-8")
+        )
+        cfg = load_config()
+        assert cfg["bankId"] == "bom-bank"
+
+    def test_malformed_settings_json_warns_on_stderr(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("PLUGIN_ROOT", str(tmp_path))
+        (tmp_path / "settings.json").write_text("{broken", encoding="utf-8")
+        load_config()
+        captured = capsys.readouterr()
+        assert "failed to load" in captured.err.lower()
+
     def test_env_var_overrides_settings_json(self, tmp_path, monkeypatch):
         monkeypatch.setenv("PLUGIN_ROOT", str(tmp_path))
         (tmp_path / "settings.json").write_text(json.dumps({"recallBudget": "low"}))
