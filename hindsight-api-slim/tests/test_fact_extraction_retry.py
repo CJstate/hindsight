@@ -777,6 +777,30 @@ def test_build_request_body_omits_temperature_when_none():
     assert "temperature" not in body
 
 
+def test_build_request_body_omits_temperature_for_reasoning_models():
+    """OpenAI reasoning models reject an explicit temperature (gpt-5/gpt-6 answer
+    400 "Unsupported value: 'temperature'"). Live calls already leave it out for
+    them, so the batch retain request body must too (issue #7875)."""
+    from hindsight_api.engine.providers.openai_compatible_llm import OpenAICompatibleLLM
+    from hindsight_api.engine.retain.fact_extraction import _build_request_body
+
+    llm = OpenAICompatibleLLM(provider="openai", api_key="x", base_url="", model="gpt-6-luna")
+    assert llm._supports_reasoning_model()
+    body = _build_request_body(llm, _make_batch_temp_config(0.1), "sys", "user", dict)
+    assert "temperature" not in body
+
+
+def test_build_request_body_keeps_temperature_for_non_reasoning_openai_models():
+    """A model outside the reasoning families still receives the retain temperature."""
+    from hindsight_api.engine.providers.openai_compatible_llm import OpenAICompatibleLLM
+    from hindsight_api.engine.retain.fact_extraction import _build_request_body
+
+    llm = OpenAICompatibleLLM(provider="openai", api_key="x", base_url="", model="gpt-4o-mini")
+    assert not llm._supports_reasoning_model()
+    body = _build_request_body(llm, _make_batch_temp_config(0.1), "sys", "user", dict)
+    assert body["temperature"] == 0.1
+
+
 def test_build_request_body_uses_retain_strict_schema_flag_for_schema_and_request():
     """The batch retain path must use one resolved strict-schema flag consistently."""
     from hindsight_api.engine.retain.fact_extraction import _build_request_body

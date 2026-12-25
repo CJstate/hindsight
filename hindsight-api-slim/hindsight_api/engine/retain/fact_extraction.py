@@ -2290,7 +2290,13 @@ def _build_request_body(batch_impl, config, prompt: str, user_message: str, resp
     # batch path builds the request body directly instead of going through
     # LLMProvider.call (#2469 only de-hardcoded the streaming path), so it must
     # apply the same rule here.
-    if config.llm_temperature_retain is not None:
+    # Reasoning models reject an explicit temperature (OpenAI's gpt-5/gpt-6
+    # answer 400 "Unsupported value: 'temperature'"), and LLMProvider.call
+    # already leaves it out for them; the batch path builds the request body
+    # directly, so it has to apply the same suppression.
+    supports_reasoning_model = getattr(batch_impl, "_supports_reasoning_model", None)
+    is_reasoning_model = bool(supports_reasoning_model()) if callable(supports_reasoning_model) else False
+    if config.llm_temperature_retain is not None and not is_reasoning_model:
         request_body["temperature"] = config.llm_temperature_retain
 
     # Add max_completion_tokens if configured
